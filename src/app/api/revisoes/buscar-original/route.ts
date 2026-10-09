@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import { ilikeOrFilter, sanitizeOrTerm } from '@/lib/search-utils'
+import { configsElegiveis, contarRevisoesDoTipo } from '@/lib/revisao-tipos'
 
 export async function GET(request: NextRequest) {
   const cookie = request.cookies.get(SESSION_COOKIE_NAME)?.value
@@ -51,70 +52,94 @@ export async function GET(request: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  // Suporta tipo_exame combinado (ex: "Raio-X, Ultrassom Abdominal"):
-  // retorna o primeiro tipo do agendamento que esteja na revisao_config
-  const tiposPermitidosSet = new Set(tiposPermitidos)
-  const getTipoPermitido = (tipoExame: string): string | null =>
-    tipoExame.split(',').map(t => t.trim()).find(t => tiposPermitidosSet.has(t)) ?? null
-
-  const agsPermitidos = (ags ?? []).filter(ag => getTipoPermitido(ag.tipo_exame) !== null).slice(0, 20)
+  // Suporta tipo_exame combinado (ex: "Raio-X, Ultrassom Abdominal"): cada tipo
+  // com revisão permitida vira uma opção em `tipos_revisaveis`.
+  const configsPermitidos = (configs ?? []).map(c => ({ ...c, permite_revisao: true as const }))
+  const agsPermitidos = (ags ?? [])
+    .filter(ag => configsElegiveis(ag.tipo_exame, configsPermitidos).length > 0)
+    .slice(0, 20)
 
   const agIds = agsPermitidos.map(a => a.id)
   if (agIds.length === 0) return NextResponse.json([])
 
-  // Conta revisões ativas (não canceladas) por agendamento original em lote
+  // Revisões ativas (não canceladas) por agendamento original, em lote — contadas
+  // por tipo de exame revisado.
   const { data: revisoesAtivas } = await supabase
     .from('agendamentos')
-    .select('agendamento_original_id')
+    .select('agendamento_original_id, tipo_exame')
     .in('agendamento_original_id', agIds)
     .eq('is_revisao', true)
     .in('status', ['agendado', 'em atendimento', 'concluído', 'faltou'])
 
-  const contadorRevisoes: Record<number, number> = {}
+  const revisoesPorOriginal: Record<number, { tipo_exame: string | null }[]> = {}
   for (const r of revisoesAtivas ?? []) {
     const id = r.agendamento_original_id
-    if (id) contadorRevisoes[id] = (contadorRevisoes[id] ?? 0) + 1
+    if (id) (revisoesPorOriginal[id] ??= []).push({ tipo_exame: r.tipo_exame })
   }
 
-  const configMap = Object.fromEntries((configs ?? []).map(c => [c.tipo_exame, c]))
+  // Duração de cada tipo revisável (a revisão ocupa só o exame revisado).
+  const tiposRevisaveis = Array.from(new Set(configsPermitidos.map(c => c.tipo_exame)))
+  const { data: duracoesRows } = await supabase
+    .from('comissoes_exame')
+    .select('tipo_exame, duracao_minutos')
+    .in('tipo_exame', tiposRevisaveis)
+  const duracaoMap = new Map((duracoesRows ?? []).map(r => [r.tipo_exame, r.duracao_minutos ?? 30]))
+
   const agora = new Date()
 
   const resultado = agsPermitidos.map(ag => {
-    const cfg            = configMap[getTipoPermitido(ag.tipo_exame)!]
-    const dataOriginal   = new Date(ag.data_hora)
-    const prazoLimite    = new Date(dataOriginal.getTime() + cfg.prazo_dias * 86400000)
-    const prazo_ok       = agora <= prazoLimite
-    const revisoes_ativas = contadorRevisoes[ag.id] ?? 0
-    const limite_ok      = revisoes_ativas < cfg.max_revisoes
+    const dataOriginal = new Date(ag.data_hora)
     // Não exige 'concluído' — o laudo costuma sair depois do exame, e o tutor
     // pode querer marcar a revisão nesse meio-tempo. Só bloqueia se o exame
     // não aconteceu de fato (faltou, foi cancelado, ou ainda é no futuro).
-    const compareceu_ok  = ag.status !== 'faltou' && ag.status !== 'cancelado' && dataOriginal <= agora
-    const pode_agendar   = prazo_ok && limite_ok && compareceu_ok
+    const compareceu_ok = ag.status !== 'faltou' && ag.status !== 'cancelado' && dataOriginal <= agora
 
-    let motivo_bloqueio: string | null = null
-    if (!compareceu_ok) {
-      motivo_bloqueio = ag.status === 'faltou'
-        ? 'Tutor faltou ao exame original — perdeu o direito à revisão gratuita'
-        : ag.status === 'cancelado'
-        ? 'Agendamento original foi cancelado'
-        : 'Exame original ainda não aconteceu'
-    } else if (!prazo_ok) {
-      motivo_bloqueio = `Prazo expirado em ${prazoLimite.toLocaleDateString('pt-BR')}`
-    } else if (!limite_ok) {
-      motivo_bloqueio = revisoes_ativas === 1
-        ? 'Já possui uma revisão agendada ou concluída'
-        : `Já possui ${revisoes_ativas} revisões (limite: ${cfg.max_revisoes})`
-    }
+    const opcoes = configsElegiveis(ag.tipo_exame, configsPermitidos).map(cfg => {
+      const prazoLimite     = new Date(dataOriginal.getTime() + cfg.prazo_dias * 86400000)
+      const prazo_ok        = agora <= prazoLimite
+      const revisoes_ativas = contarRevisoesDoTipo(revisoesPorOriginal[ag.id] ?? [], cfg.tipo_exame)
+      const limite_ok       = revisoes_ativas < cfg.max_revisoes
+      const pode_agendar    = prazo_ok && limite_ok && compareceu_ok
 
+      let motivo_bloqueio: string | null = null
+      if (!compareceu_ok) {
+        motivo_bloqueio = ag.status === 'faltou'
+          ? 'Tutor faltou ao exame original — perdeu o direito à revisão gratuita'
+          : ag.status === 'cancelado'
+          ? 'Agendamento original foi cancelado'
+          : 'Exame original ainda não aconteceu'
+      } else if (!prazo_ok) {
+        motivo_bloqueio = `Prazo expirado em ${prazoLimite.toLocaleDateString('pt-BR')}`
+      } else if (!limite_ok) {
+        motivo_bloqueio = revisoes_ativas === 1
+          ? 'Já possui uma revisão agendada ou concluída'
+          : `Já possui ${revisoes_ativas} revisões (limite: ${cfg.max_revisoes})`
+      }
+
+      return {
+        tipo_exame:      cfg.tipo_exame,
+        duracao_minutos: duracaoMap.get(cfg.tipo_exame) ?? 30,
+        prazo_ok,
+        prazo_limite:    prazoLimite.toLocaleDateString('pt-BR'),
+        revisoes_ativas,
+        max_revisoes:    cfg.max_revisoes,
+        pode_agendar,
+        motivo_bloqueio,
+      }
+    })
+
+    // Campos de topo = primeira opção agendável (ou a primeira, se nenhuma é),
+    // mantendo o formato que o front já consome.
+    const principal = opcoes.find(o => o.pode_agendar) ?? opcoes[0]
     return {
       ...ag,
-      prazo_ok,
-      prazo_limite:     prazoLimite.toLocaleDateString('pt-BR'),
-      revisoes_ativas,
-      max_revisoes:     cfg.max_revisoes,
-      pode_agendar,
-      motivo_bloqueio,
+      prazo_ok:         principal.prazo_ok,
+      prazo_limite:     principal.prazo_limite,
+      revisoes_ativas:  principal.revisoes_ativas,
+      max_revisoes:     principal.max_revisoes,
+      pode_agendar:     opcoes.some(o => o.pode_agendar),
+      motivo_bloqueio:  principal.motivo_bloqueio,
+      tipos_revisaveis: opcoes,
     }
   })
 

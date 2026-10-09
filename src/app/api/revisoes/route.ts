@@ -6,6 +6,7 @@ import { gerarFeriadosPorAno } from '@/lib/feriados'
 import { gerarPreferenciaMp } from '@/lib/mp-preference'
 import { gerarPixToken } from '@/lib/pix-token'
 import { normalizeTelefone } from '@/lib/telefone'
+import { escolherConfigRevisao, contarRevisoesDoTipo, duracaoDoTipo } from '@/lib/revisao-tipos'
 
 const DIAS_PT = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado']
 function formatDT(isoStr: string): string {
@@ -83,7 +84,7 @@ export async function POST(request: NextRequest) {
   if (!session) return NextResponse.json({ error: 'Sessão inválida.' }, { status: 401 })
 
   const body = await request.json().catch(() => null)
-  const { agendamento_original_id, data_hora, laudo_solicitado, forma_pagamento, enviar_link, veterinario_id, observacoes } = body ?? {}
+  const { agendamento_original_id, data_hora, laudo_solicitado, forma_pagamento, enviar_link, veterinario_id, observacoes, tipo_exame_revisao } = body ?? {}
   const laudoSolicitado = !!laudo_solicitado
   const enviarLink      = enviar_link !== false
 
@@ -101,21 +102,20 @@ export async function POST(request: NextRequest) {
   if (errOrig || !original) return NextResponse.json({ error: 'Agendamento original não encontrado.' }, { status: 404 })
 
   // 2. Busca configuração de revisão para o tipo de exame
-  // Suporta tipo_exame combinado (ex: "Raio-X, Ultrassom Abdominal")
+  // Suporta tipo_exame combinado (ex: "Raio-X, Ultrassom Abdominal"): a revisão
+  // cobre UM exame só — o escolhido em tipo_exame_revisao ou, sem ele, o primeiro
+  // que permite revisão.
   const tiposNoAgendamento = original.tipo_exame.split(',').map((t: string) => t.trim())
   const { data: configs } = await supabase
     .from('revisao_config')
     .select('*')
     .in('tipo_exame', tiposNoAgendamento)
     .eq('permite_revisao', true)
-  // Primeiro tipo na ordem do agendamento — mesma regra do buscar-original e do front
-  const config = tiposNoAgendamento
-    .map((t: string) => (configs ?? []).find(c => c.tipo_exame === t))
-    .find(Boolean) ?? null
-
-  if (!config) {
-    return NextResponse.json({ error: `O exame "${original.tipo_exame}" não permite revisão.` }, { status: 422 })
+  const escolha = escolherConfigRevisao(original.tipo_exame, configs ?? [], tipo_exame_revisao)
+  if (!escolha.ok) {
+    return NextResponse.json({ error: escolha.erro }, { status: 422 })
   }
+  const config = escolha.config
 
   // 2b. Só perde o direito se o tutor NÃO compareceu ao exame original (faltou
   // ou foi cancelado), ou se o exame ainda nem aconteceu. Não exige 'concluído'
@@ -142,14 +142,16 @@ export async function POST(request: NextRequest) {
   }
 
   // 4. Valida limite de revisões por agendamento original
-  const { count: totalRevisoes } = await supabase
+  // Limite por exame revisado (revisar a ultra não consome a revisão do outro exame).
+  const { data: revisoesExistentes } = await supabase
     .from('agendamentos')
-    .select('id', { count: 'exact', head: true })
+    .select('tipo_exame')
     .eq('agendamento_original_id', agendamento_original_id)
     .eq('is_revisao', true)
     .in('status', ['agendado', 'em atendimento', 'concluído', 'faltou'])
+  const totalRevisoes = contarRevisoesDoTipo(revisoesExistentes ?? [], config.tipo_exame)
 
-  const revisoesFeit = totalRevisoes ?? 0
+  const revisoesFeit = totalRevisoes
   if (revisoesFeit >= config.max_revisoes) {
     const limite = config.max_revisoes === 1 ? '1 revisão' : `${config.max_revisoes} revisões`
     return NextResponse.json({
@@ -188,15 +190,16 @@ export async function POST(request: NextRequest) {
   }
   const valorTotal = valorBase
 
-  // 7. Cria o agendamento de revisão
+  // 7. Cria o agendamento de revisão (só o exame revisado, com a duração dele)
+  const duracaoRevisao = await duracaoDoTipo(config.tipo_exame)
   const { data: revisao, error: errRev } = await supabase
     .from('agendamentos')
     .insert({
       tutor_id:                   original.tutor_id,
       pet_id:                     original.pet_id,
-      tipo_exame:                 original.tipo_exame,
+      tipo_exame:                 config.tipo_exame,
       data_hora,
-      duracao_minutos:            original.duracao_minutos ?? 30,
+      duracao_minutos:            duracaoRevisao,
       valor:                      valorTotal > 0 ? valorTotal : null,
       forma_pagamento:            valorTotal > 0 ? (forma_pagamento || 'a confirmar') : 'gratuito',
       entrega_pagamento:          valorTotal > 0 && forma_pagamento === 'pix' ? 'link' : null,
@@ -248,7 +251,7 @@ export async function POST(request: NextRequest) {
       `🔄 *Revisão agendada!*`,
       ``,
       `🐾 Pet: ${pet?.nome ?? '—'}`,
-      `  💉 ${original.tipo_exame}`,
+      `  💉 ${config.tipo_exame}`,
       `📅 ${formatDT(data_hora)}`,
       `📍 BioPet - Volta Redonda`,
       valorTotal === 0
