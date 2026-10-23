@@ -3,7 +3,8 @@ import { supabase } from '@/lib/supabase'
 import { verifyAgentKey } from '@/lib/agent-auth'
 import { normalizeTelefone } from '@/lib/telefone'
 import { descreverAlteracao } from '@/lib/agente/alteracao-agendamento'
-import { precificarExames, recalcularTotal, reconciliarLinkPagamento, type ExameInput, type EstadoPagamento } from '@/lib/agendamento-helpers'
+import { isHorarioEspecial } from '@/lib/feriados'
+import { reprecificarAgendamento, reconciliarLinkPagamento, type EstadoPagamento } from '@/lib/agendamento-helpers'
 
 const DIAS = [
   'domingo', 'segunda-feira', 'terça-feira', 'quarta-feira',
@@ -84,6 +85,36 @@ export async function PATCH(request: NextRequest) {
 
   const dataHoraEfetiva: string = nova_data_hora ?? atual.data_hora
 
+  // Mesma trava do agendar: horário especial (fim de semana, feriado ou fora do
+  // comercial) não é fechado pela IA — a equipe nem sempre está disponível.
+  // Usa a duração gravada no agendamento (veio da tabela), nunca a da IA.
+  if (nova_data_hora) {
+    const [dataParte, horaParteRaw] = String(nova_data_hora).split('T')
+    const [{ data: feriadosRows }, { data: horarioCfgRows }] = await Promise.all([
+      supabase.from('feriados').select('data'),
+      supabase.from('system_config').select('key, value').in('key', ['horario_especial_inicio', 'horario_especial_fim']),
+    ])
+    const feriadosData = (feriadosRows ?? []).map(f => f.data as string)
+    const cfgMap = Object.fromEntries((horarioCfgRows ?? []).map(r => [r.key as string, r.value as string]))
+    const especial = isHorarioEspecial(
+      (horaParteRaw ?? '').slice(0, 5),
+      atual.duracao_minutos ?? 30,
+      dataParte,
+      feriadosData,
+      cfgMap['horario_especial_fim'] ?? '17:00',
+      cfgMap['horario_especial_inicio'] ?? '08:00',
+    )
+    if (especial) {
+      return NextResponse.json(
+        {
+          error: 'precisa_atendente',
+          mensagem: 'Horário especial (fim de semana, feriado ou fora do horário comercial) precisa ser confirmado por um atendente — a equipe nem sempre está disponível nesses horários. Use transferir_humano.',
+        },
+        { status: 422 },
+      )
+    }
+  }
+
   // Verifica conflito de horário só quando a data/hora está de fato mudando
   // (excluindo o próprio agendamento).
   if (nova_data_hora) {
@@ -162,39 +193,11 @@ export async function PATCH(request: NextRequest) {
 
   // Recalcula o valor: mudar de horário pode cruzar a fronteira comercial/
   // especial (ex.: remarcar de 8h pra 9h muda o preço de R$240 pra R$180),
-  // e trocar cartão↔pix muda o preço em si. Sem isso, o valor gravado ficava
-  // desatualizado em relação ao que a IA informa ao cliente.
-  const { data: exames } = await supabase
-    .from('agendamento_exames')
-    .select('tipo_exame, duracao_minutos, valor, desconto, descricao')
-    .eq('agendamento_id', id)
-
-  let valorTotal: number | null = null
-  if (exames && exames.length > 0) {
-    const formaPagamento = (nova_forma_pagamento ?? atual.forma_pagamento ?? '').toLowerCase()
-    const gratuito = formaPagamento === 'gratuito'
-    const forma = formaPagamento === 'cartao' ? 'cartao' : 'pix'
-
-    const precificados = await precificarExames(exames as ExameInput[], {
-      forma,
-      gratuito,
-      bio: [],
-      dataHora: dataHoraEfetiva,
-      encaixe: atual.encaixe ?? false,
-    })
-
-    await Promise.all(
-      precificados.map(e =>
-        supabase
-          .from('agendamento_exames')
-          .update({ valor: e.valor, horario_especial: e.horario_especial })
-          .eq('agendamento_id', id)
-          .eq('tipo_exame', e.tipo_exame),
-      ),
-    )
-
-    valorTotal = await recalcularTotal(id)
-  }
+  // e trocar cartão↔pix muda o preço em si. Mesma função da edição pela equipe:
+  // usa os itens gravados de Bioquímica/Teste Rápido (antes zeravam, porque o
+  // recálculo ia sem eles) e não mexe no preço de revisão (antes virava o preço
+  // cheio do exame). null = revisão ou agendamento sem linhas de exame.
+  const valorTotal: number | null = await reprecificarAgendamento(id)
 
   // Reconcilia o link de pagamento (MP/pix) se forma de pagamento ou valor
   // mudaram — sem isso o link ficava apontando pro preço/forma antigos.

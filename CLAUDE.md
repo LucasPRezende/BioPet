@@ -1,3 +1,13 @@
+## Testes automatizados (obrigatório)
+
+Toda feature nova e toda correção de bug **precisa vir com testes automatizados** no mesmo commit. Não é opcional.
+
+- **O que testar:** a regra de negócio, não a tela. Preço, status, permissões, prazos, comissões, estoque, travas do agente. Bug corrigido ganha um teste que falharia antes da correção.
+- **Onde:** `src/lib/__tests__/` (regras do sistema e rotas) e `src/lib/agente/__tests__/unit/` (agente). Arquivo `nome.test.ts`.
+- **Banco:** não use o banco de verdade nos testes unitários. Use o banco falso de `src/lib/__tests__/fake-supabase.ts` (`vi.mock('@/lib/supabase', async () => (await import('./fake-supabase')).modulo)`). Lógica nova que dá para separar do banco vai numa função pura e testável.
+- **Rodar:** `npm test` precisa passar antes de commitar. O comportamento da IA com o modelo de verdade é `npm run test:agent` (custa chamada de API; rodar quando mexer no prompt ou nas tools).
+- **Regras de negócio:** `docs/REGRAS_DE_NEGOCIO.md` lista as regras numeradas. Feature nova que cria ou muda regra atualiza esse documento e marca a regra como testada.
+
 <!-- VERCEL BEST PRACTICES START -->
 ## Best practices for developing on Vercel
 

@@ -21,6 +21,7 @@ import {
   type PcrInput,
 } from '@/lib/agendamento-helpers'
 import { formaEfetiva } from '@/lib/pricing'
+import { ehGratuito, ERRO_GRATUIDADE } from '@/lib/gratuidade'
 
 const DIAS_PT = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado']
 
@@ -97,6 +98,10 @@ export async function POST(request: NextRequest) {
   }
   if (!pet_id && !pet_nome) {
     return NextResponse.json({ error: 'Informe o pet (pet_id ou pet_nome).' }, { status: 400 })
+  }
+  // Clínica nunca é admin: gratuidade só pela equipe BioPet.
+  if (ehGratuito(forma_pagamento)) {
+    return NextResponse.json({ error: ERRO_GRATUIDADE }, { status: 403 })
   }
 
   // Verifica permissão de cada exame

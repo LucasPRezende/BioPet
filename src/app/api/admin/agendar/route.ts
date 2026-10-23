@@ -20,6 +20,7 @@ import {
   type PcrInput,
 } from '@/lib/agendamento-helpers'
 import { formaEfetiva } from '@/lib/pricing'
+import { gratuidadeNegada, ERRO_GRATUIDADE } from '@/lib/gratuidade'
 
 const DIAS_PT = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado']
 
@@ -91,6 +92,9 @@ export async function POST(request: NextRequest) {
   const temDesconto = examesArr.some(e => Number(e.desconto ?? 0) > 0)
   if (temDesconto && session.role !== 'admin') {
     return NextResponse.json({ error: 'Apenas administradores podem aplicar desconto.' }, { status: 403 })
+  }
+  if (gratuidadeNegada(forma_pagamento, session.role)) {
+    return NextResponse.json({ error: ERRO_GRATUIDADE }, { status: 403 })
   }
 
   const telNorm = normalizeTelefone(telefone)

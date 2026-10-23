@@ -4,7 +4,7 @@ import { ehAgrupador, num } from '@/lib/comissao-exame'
 import { carregarComissoes } from '@/lib/comissao-exame-db'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import { sendWhatsAppText } from '@/lib/evolution'
-import { recalcularTotal, reconciliarLinkPagamento, type EstadoPagamento } from '@/lib/agendamento-helpers'
+import { recalcularTotal, reprecificarAgendamento, reconciliarLinkPagamento, type EstadoPagamento } from '@/lib/agendamento-helpers'
 import { normalizeTelefone } from '@/lib/telefone'
 
 const DIAS_PT = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado']
@@ -166,8 +166,14 @@ export async function PATCH(
   // `valor` que o cliente possa ter enviado.
   const examesMudaram =
     (Array.isArray(agendamento_exames_update) && agendamento_exames_update.length > 0) || hasExameChanges
-  if (examesMudaram) {
-    await recalcularTotal(Number(params.id))
+  // Preço também depende da data (horário especial), da forma e de quem paga:
+  // qualquer uma dessas mudanças recalcula os exames pela tabela, ignorando o
+  // valor que a tela mandou (só o desconto vale). Revisão mantém o valor gravado.
+  const precoPodeMudar =
+    examesMudaram || data_hora !== undefined || forma_pagamento !== undefined || pagamento_responsavel !== undefined
+  if (precoPodeMudar) {
+    const total = await reprecificarAgendamento(Number(params.id))
+    if (total === null && examesMudaram) await recalcularTotal(Number(params.id))
   }
 
   // Reconcilia o link de pagamento com o estado final, quando algo de pagamento

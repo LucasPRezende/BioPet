@@ -7,6 +7,7 @@ import { gerarPreferenciaMp } from '@/lib/mp-preference'
 import { gerarPixToken } from '@/lib/pix-token'
 import { normalizeTelefone } from '@/lib/telefone'
 import { escolherConfigRevisao, contarRevisoesDoTipo, duracaoDoTipo } from '@/lib/revisao-tipos'
+import { gratuidadeNegada, ERRO_GRATUIDADE } from '@/lib/gratuidade'
 
 const DIAS_PT = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado']
 function formatDT(isoStr: string): string {
@@ -90,6 +91,10 @@ export async function POST(request: NextRequest) {
 
   if (!agendamento_original_id || !data_hora) {
     return NextResponse.json({ error: 'agendamento_original_id e data_hora são obrigatórios.' }, { status: 400 })
+  }
+  // A revisão sem custo já sai gratuita pela revisao_config; pedir gratuito por fora é só admin.
+  if (gratuidadeNegada(forma_pagamento, session.role)) {
+    return NextResponse.json({ error: ERRO_GRATUIDADE }, { status: 403 })
   }
 
   // 1. Busca o agendamento original (inclui tutor e pet para notificação)

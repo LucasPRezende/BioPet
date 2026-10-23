@@ -5,6 +5,7 @@ import { gerarFeriadosPorAno, isHorarioEspecial } from '@/lib/feriados'
 import { calcularElegibilidadeRevisao, dentroJanelaComercial } from '@/lib/revisao-elegibilidade'
 import { normalizeTelefone } from '@/lib/telefone'
 import { verificarConflito } from '@/lib/agendamento-helpers'
+import { ehGratuito, ERRO_GRATUIDADE } from '@/lib/gratuidade'
 
 /**
  * Cria uma REVISÃO (reavaliação de um exame já feito, pedida pelo veterinário)
@@ -30,6 +31,10 @@ export async function POST(request: NextRequest) {
       { error: 'agendamento_original_id, data_hora e telefone são obrigatórios.' },
       { status: 400 },
     )
+  }
+  // A IA nunca concede gratuidade; a revisão sem custo já sai gratuita pela revisao_config.
+  if (ehGratuito(forma_pagamento)) {
+    return NextResponse.json({ error: 'precisa_atendente', mensagem: `${ERRO_GRATUIDADE} Use transferir_humano.` }, { status: 422 })
   }
 
   const { data: original, error: errOrig } = await supabase

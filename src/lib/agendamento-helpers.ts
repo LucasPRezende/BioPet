@@ -4,6 +4,7 @@ import {
   precoBioquimica,
   valorLiquido,
   fromComissao,
+  formaEfetiva,
   isHorarioEspecial,
   type FormaPagamento,
 } from './pricing'
@@ -416,6 +417,63 @@ export async function recalcularTotal(agendamentoId: number): Promise<number> {
     .eq('id', agendamentoId)
 
   return total
+}
+
+/**
+ * Recalcula pela tabela o valor de TODOS os exames de um agendamento já gravado,
+ * com o estado atual dele (data, encaixe, forma, responsável), e fecha o total.
+ * Usado na edição pela equipe: o valor que a tela manda é ignorado; só o
+ * desconto por exame (já gravado) é respeitado. Bioquímica/Teste Rápido usam os
+ * itens gravados no agendamento.
+ *
+ * Revisão fica de fora: o preço dela vem da revisao_config, não da tabela de
+ * exames — recalcular cobraria o exame cheio. Devolve null nesse caso e quando
+ * o agendamento não tem linhas de exame (legado).
+ */
+export async function reprecificarAgendamento(agendamentoId: number): Promise<number | null> {
+  const { data: ag, error } = await supabase
+    .from('agendamentos')
+    .select('data_hora, encaixe, forma_pagamento, pagamento_responsavel, is_revisao')
+    .eq('id', agendamentoId)
+    .single()
+  if (error || !ag) throw new Error(`reprecificarAgendamento: agendamento ${agendamentoId} não encontrado`)
+  if (ag.is_revisao) return null
+
+  const [{ data: exames }, { data: bio }, { data: testes }] = await Promise.all([
+    supabase.from('agendamento_exames')
+      .select('id, tipo_exame, duracao_minutos, valor, desconto, descricao')
+      .eq('agendamento_id', agendamentoId)
+      .order('id'),
+    supabase.from('agendamento_bioquimica')
+      .select('bioquimica_exame_id, valor_pix, valor_cartao, comissao')
+      .eq('agendamento_id', agendamentoId),
+    supabase.from('agendamento_testes_rapidos')
+      .select('teste_rapido_id, valor_pix, valor_cartao, comissao')
+      .eq('agendamento_id', agendamentoId),
+  ])
+
+  // Agendamento antigo sem linhas de exame: o valor está só em agendamentos.valor
+  // e recalcular a partir de nada zeraria o total. Não mexe.
+  const linhas = (exames ?? []) as (ExameInput & { id: number })[]
+  if (linhas.length === 0) return null
+
+  const forma = String(ag.forma_pagamento ?? '').toLowerCase()
+  const precificados = await precificarExames(linhas, {
+    forma:            formaEfetiva(ag.pagamento_responsavel, forma),
+    gratuito:         forma === 'gratuito',
+    bio:              (bio ?? []) as BioquimicaInput[],
+    testesRapidos:    (testes ?? []) as TesteRapidoInput[],
+    dataHora:         String(ag.data_hora),
+    encaixe:          !!ag.encaixe,
+    pagamentoClinica: ag.pagamento_responsavel === 'clinica',
+  })
+  for (let i = 0; i < linhas.length; i++) {
+    await supabase.from('agendamento_exames')
+      .update({ valor: precificados[i].valor, desconto: precificados[i].desconto, horario_especial: precificados[i].horario_especial })
+      .eq('id', linhas[i].id)
+  }
+
+  return recalcularTotal(agendamentoId)
 }
 
 // ─── Reconciliação do link de pagamento (Fase 2 / decisão jun/2026) ─────────────
