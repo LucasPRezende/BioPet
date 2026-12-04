@@ -104,9 +104,10 @@ export async function carregarPosicoes(): Promise<PosicaoPessoa[]> {
     todas<{ system_user_id: number; valor_comissao: number; system_users: unknown }>((a, b) =>
       supabase.from('laudos').select('system_user_id, valor_comissao, system_users(nome, recebe_comissao)')
         .gte('criado_em', `${DATA_CORTE}T00:00:00`).not('system_user_id', 'is', null).gt('valor_comissao', 0).order('id').range(a, b)),
-    todas<{ vet_extracao_id: number; comissao_extracao: number }>((a, b) =>
-      supabase.from('agendamentos').select('vet_extracao_id, comissao_extracao')
-        .gte('data_hora', `${DATA_CORTE}T00:00:00`).not('vet_extracao_id', 'is', null).gt('comissao_extracao', 0).order('id').range(a, b)),
+    todas<{ vet_extracao_id: number; comissao_extracao: number; status?: string | null }>((a, b) =>
+      supabase.from('agendamentos').select('vet_extracao_id, comissao_extracao, status')
+        .gte('data_hora', `${DATA_CORTE}T00:00:00`).not('vet_extracao_id', 'is', null).gt('comissao_extracao', 0)
+        .not('status', 'in', '("cancelado","faltou")').order('id').range(a, b)),
     todas<{ id: number; nome: string; system_user_id: number | null }>((a, b) =>
       supabase.from('veterinarios').select('id, nome, system_user_id').order('id').range(a, b)),
   ])
@@ -131,6 +132,7 @@ export async function carregarPosicoes(): Promise<PosicaoPessoa[]> {
     slot({ tipo: 'usuario', id: l.system_user_id }, su.nome).laudo += Number(l.valor_comissao)
   }
   for (const x of extracoes) {
+    if (x.status === 'cancelado' || x.status === 'faltou') continue
     const vet = vetPorId.get(x.vet_extracao_id)
     if (!vet) continue
     slot(pessoaDoVet(vet), vet.nome).extracao += Number(x.comissao_extracao)

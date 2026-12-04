@@ -1,5 +1,6 @@
 import 'server-only'
 import fs from 'fs'
+import type { Page } from 'puppeteer-core'
 
 const WIN_CHROME_PATHS = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -18,7 +19,66 @@ const LINUX_CHROME_PATHS = [
 const CHROMIUM_URL =
   'https://github.com/Sparticuz/chromium/releases/download/v131.0.1/chromium-v131.0.1-pack.tar'
 
-const PUPPETEER_ARGS = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
+export function buildPuppeteerArgs(env: NodeJS.ProcessEnv = process.env): string[] {
+  const base = ['--disable-dev-shm-usage', '--disable-gpu', '--no-first-run']
+  if (env.PUPPETEER_NO_SANDBOX === 'false') {
+    return base
+  }
+  return ['--no-sandbox', '--disable-setuid-sandbox', ...base]
+}
+
+export function isSafePdfRequestUrl(rawUrl: string): boolean {
+  const url = (rawUrl ?? '').trim()
+  if (!url) return false
+  if (url === 'about:blank') return true
+
+  const lower = url.toLowerCase()
+  if (
+    lower.startsWith('data:image/') ||
+    lower.startsWith('data:font/') ||
+    lower.startsWith('data:application/font')
+  ) {
+    return true
+  }
+
+  try {
+    const parsed = new URL(url)
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'fonts.googleapis.com' || parsed.hostname === 'fonts.gstatic.com')
+    )
+  } catch {
+    return false
+  }
+}
+
+interface InterceptableRequest {
+  url: () => string
+  continue: () => Promise<void>
+  abort: (errorCode?: 'blockedbyclient') => Promise<void>
+}
+
+export interface SafePdfPageLike {
+  setRequestInterception?: (enabled: boolean) => Promise<void>
+  on?: (event: 'request', handler: (req: InterceptableRequest) => void) => unknown
+}
+
+export async function configureSafePdfPage(page: Page | SafePdfPageLike): Promise<void> {
+  if (typeof page.setRequestInterception !== 'function' || typeof page.on !== 'function') {
+    return
+  }
+  await page.setRequestInterception(true)
+  ;(page.on as (event: 'request', handler: (req: InterceptableRequest) => void) => unknown)(
+    'request',
+    (req: InterceptableRequest) => {
+      if (isSafePdfRequestUrl(req.url())) {
+        void req.continue().catch(() => {})
+      } else {
+        void req.abort('blockedbyclient').catch(() => {})
+      }
+    },
+  )
+}
 
 function findLocalChrome(): string | null {
   const paths = process.platform === 'win32' ? WIN_CHROME_PATHS : LINUX_CHROME_PATHS
@@ -27,13 +87,14 @@ function findLocalChrome(): string | null {
 
 export async function launchBrowser() {
   const puppeteer = await import('puppeteer-core')
+  const args = buildPuppeteerArgs()
 
   // 1. Explicit override via env var
   if (process.env.CHROMIUM_PATH) {
     return puppeteer.launch({
       executablePath: process.env.CHROMIUM_PATH,
       headless: true,
-      args: PUPPETEER_ARGS,
+      args,
     })
   }
 
@@ -43,7 +104,7 @@ export async function launchBrowser() {
     return puppeteer.launch({
       executablePath: localChrome,
       headless: true,
-      args: PUPPETEER_ARGS,
+      args,
     })
   }
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { parseMoeda } from '@/lib/moeda'
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 
@@ -50,10 +51,7 @@ function fmtData(s: string) {
 
 const hojeISO = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
 
-const parseValor = (s: string) => {
-  const n = Number(s.replace(/\./g, '').replace(',', '.'))
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN
-}
+const parseValor = parseMoeda
 
 const FORMAS = ['Pix', 'Transferência', 'Dinheiro', 'Outro']
 
@@ -353,18 +351,18 @@ export default function PagamentosComissaoPage() {
         {erro && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">{erro}</p>}
 
         {/* Resumo */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-white border border-gray-200 rounded-xl p-5">
-            <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-2">A pagar</p>
-            <p className="text-3xl font-bold text-[#19202d]">{loading ? '—' : brl(totais.aPagar)}</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
+          <div className="bg-white border border-gray-200 rounded-xl p-3.5 sm:p-5">
+            <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1 sm:mb-2">A pagar</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#19202d]">{loading ? '—' : brl(totais.aPagar)}</p>
           </div>
-          <div className="bg-white border border-gray-200 rounded-xl p-5">
-            <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-2">Pago</p>
-            <p className="text-3xl font-bold text-green-600">{loading ? '—' : brl(totais.pago)}</p>
+          <div className="bg-white border border-gray-200 rounded-xl p-3.5 sm:p-5">
+            <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1 sm:mb-2">Pago</p>
+            <p className="text-2xl sm:text-3xl font-bold text-green-600">{loading ? '—' : brl(totais.pago)}</p>
           </div>
-          <div className="bg-white border border-gray-200 rounded-xl p-5">
-            <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-2">Adiantamentos</p>
-            <p className="text-3xl font-bold text-blue-600">{loading ? '—' : brl(totais.adiantamento)}</p>
+          <div className="bg-white border border-gray-200 rounded-xl p-3.5 sm:p-5">
+            <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1 sm:mb-2">Adiantamentos</p>
+            <p className="text-2xl sm:text-3xl font-bold text-blue-600">{loading ? '—' : brl(totais.adiantamento)}</p>
           </div>
         </div>
 
@@ -376,7 +374,49 @@ export default function PagamentosComissaoPage() {
           ) : pessoas.length === 0 ? (
             <p className="text-center py-12 text-gray-400 text-sm">Nenhuma comissão a pagar desde {dataCorte && fmtData(dataCorte)}.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+              {/* Cards mobile */}
+              <div className="md:hidden divide-y divide-gray-100">
+                {pessoas.map(p => (
+                  <div key={p.chave} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold text-[#19202d] text-sm">{p.nome}</p>
+                      <SaldoTag p={p} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 bg-gray-50 rounded-xl px-3 py-2 text-xs">
+                      <div>
+                        <span className="block text-[10px] uppercase text-gray-400 font-semibold">Saldo inicial</span>
+                        <span className="text-gray-600 font-medium">{brl(p.inicial)}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase text-gray-400 font-semibold">Pago</span>
+                        <span className="text-green-600 font-semibold">{brl(p.pago)}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase text-gray-400 font-semibold">Laudos</span>
+                        <span className="text-gray-600 font-medium">{brl(p.devido_laudo)}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase text-gray-400 font-semibold">Extrações</span>
+                        <span className="text-gray-600 font-medium">{brl(p.devido_extracao)}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => setExtrato(p)}
+                        className="px-3 py-2 border border-gray-200 rounded-lg text-xs text-[#8a6e36] font-semibold hover:bg-gray-50 transition">
+                        Extrato
+                      </button>
+                      <button onClick={() => setPagar(p)}
+                        className="flex-1 bg-[#19202d] hover:bg-[#232d3f] text-white text-xs font-semibold px-3 py-2 rounded-lg transition">
+                        Registrar pagamento
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Tabela desktop */}
+              <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-100 bg-gray-50">
@@ -409,7 +449,8 @@ export default function PagamentosComissaoPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
           {dataCorte && (
             <div className="px-4 py-3 border-t border-gray-50 bg-gray-50">

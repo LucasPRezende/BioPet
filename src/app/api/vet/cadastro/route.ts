@@ -3,9 +3,9 @@ import { supabase } from '@/lib/supabase'
 import { hashPassword, createVetSession } from '@/lib/vet-auth'
 
 export async function POST(request: NextRequest) {
-  const { token, password } = await request.json()
+  const { token, password } = await request.json().catch(() => ({}))
 
-  if (!token || !password || password.length < 6) {
+  if (!token || !password || typeof password !== 'string' || password.length < 6) {
     return NextResponse.json(
       { error: 'Token e senha (mínimo 6 caracteres) são obrigatórios.' },
       { status: 400 },
@@ -33,9 +33,11 @@ export async function POST(request: NextRequest) {
     .update({
       senha_hash,
       convite_aceito: true,
-      atualizado_em: new Date().toISOString(),
+      token_convite:  null,
+      atualizado_em:  new Date().toISOString(),
     })
     .eq('id', vet.id)
+    .eq('convite_aceito', false)
 
   if (updateError) {
     return NextResponse.json({ error: updateError.message }, { status: 500 })

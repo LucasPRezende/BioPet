@@ -4,7 +4,9 @@ import { supabase } from '@/lib/supabase'
 import { sendWhatsAppText } from '@/lib/evolution'
 import { normalizeTelefone } from '@/lib/telefone'
 
-const client = new MercadoPagoConfig({ accessToken: process.env.MP_ACCESS_TOKEN! })
+function getMpClient() {
+  return new MercadoPagoConfig({ accessToken: (process.env.MP_ACCESS_TOKEN ?? '').trim() })
+}
 
 async function verifySignature(request: NextRequest, rawBody: string): Promise<boolean> {
   const secret = process.env.MP_WEBHOOK_SECRET
@@ -53,7 +55,7 @@ export async function POST(request: NextRequest) {
       const dataId = (body.data as Record<string, unknown>).id
       if (!dataId) return response
 
-      const payment = await new Payment(client).get({ id: String(dataId) })
+      const payment = await new Payment(getMpClient()).get({ id: String(dataId) })
 
       if (payment.status === 'approved' && payment.external_reference) {
         const agendamentoId = Number(
@@ -105,7 +107,7 @@ export async function POST(request: NextRequest) {
           ? (ag.pets[0] as { nome: string })?.nome
           : ((ag?.pets ?? null) as { nome: string } | null)?.nome
 
-        const { error: updateError } = await supabase
+        const { data: claimed, error: updateError } = await supabase
           .from('agendamentos')
           .update({
             status_pagamento:  'pago',
@@ -116,14 +118,25 @@ export async function POST(request: NextRequest) {
             entrega_pagamento: 'link',
           })
           .eq('id', agendamentoId)
+          .is('mp_payment_id', null)
+          .select('id')
 
         if (updateError) {
           console.error(`[webhook/mp] erro ao atualizar agendamento ${agendamentoId}:`, updateError.message)
+          return response
         }
 
+        if (!claimed || claimed.length === 0) {
+          console.info(`[webhook/mp] pagamento ${payment.id} já processado concorrentemente para agendamento ${agendamentoId}`)
+          return response
+        }
+
+        const ehPix = (payment.payment_method_id ?? '').toLowerCase() === 'pix'
+        const labelMeio = ehPix ? 'Pagamento PIX confirmado' : 'Pagamento confirmado'
+
         const mensagemNotif = divergente
-          ? `Pagamento confirmado via Mercado Pago — ATENÇÃO: valor pago (R$${valorPago.toFixed(2)}) menor que o esperado (R$${valorEsperado.toFixed(2)}). Conferir.`
-          : 'Pagamento PIX confirmado via Mercado Pago'
+          ? `${labelMeio} via Mercado Pago — ATENÇÃO: valor pago (R$${valorPago.toFixed(2)}) menor que o esperado (R$${valorEsperado.toFixed(2)}). Conferir.`
+          : `${labelMeio} via Mercado Pago`
 
         const { error: notifError } = await supabase.from('notificacoes').insert({
           tipo_evento:      'pagamento_confirmado',
@@ -143,7 +156,7 @@ export async function POST(request: NextRequest) {
           const digits = tutor.telefone.replace(/\D/g, '')
           const tel    = normalizeTelefone(digits)
           const msg = [
-            `✅ Pagamento PIX confirmado!`,
+            `✅ ${labelMeio}!`,
             ``,
             `🐾 Pet: ${petNome ?? '—'}`,
             `💉 ${ag?.tipo_exame ?? '—'}`,

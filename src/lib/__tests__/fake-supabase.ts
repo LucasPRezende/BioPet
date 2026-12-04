@@ -65,6 +65,11 @@ function builder(tabela: string) {
     fake.updates.push({ tabela, valores })
     return b
   }
+  b.upsert = (linhas: Linha | Linha[]) => {
+    const lista = Array.isArray(linhas) ? linhas : [linhas]
+    fake.inserts.push({ tabela, linhas: lista })
+    return b
+  }
   b.delete = () => b
   return b
 }

@@ -6,7 +6,7 @@ const WA_URL = 'https://wa.me/5524999999867'
 
 export default function LandingPage() {
   return (
-    <div style={{ background: '#fff', color: '#19202d' }}>
+    <div className="lp-root" style={{ background: '#fff', color: '#19202d' }}>
       <div className="gold-stripe" style={{ height: 6 }} />
 
       {/* Nav */}

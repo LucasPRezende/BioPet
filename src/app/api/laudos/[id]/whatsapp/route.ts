@@ -17,7 +17,7 @@ export async function POST(
   if (!cookie) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 })
   const session = await parseSystemSession(cookie)
   if (!session) {
-    return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 })
+    return NextResponse.json({ error: 'Sessão inválida.' }, { status: 401 })
   }
 
   const id = Number(params.id)
@@ -31,11 +31,14 @@ export async function POST(
 
   const { data: laudo, error } = await supabase
     .from('laudos')
-    .select('nome_pet, tutor, telefone, filename, original_name, token, veterinarios(whatsapp)')
+    .select('nome_pet, tutor, telefone, filename, original_name, token, system_user_id, veterinarios(whatsapp)')
     .eq('id', id)
     .single()
 
   if (error || !laudo) return NextResponse.json({ error: 'Laudo não encontrado' }, { status: 404 })
+  if (session.role !== 'admin' && Number(laudo.system_user_id) !== Number(session.userId)) {
+    return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 })
+  }
   if (!laudo.filename)  return NextResponse.json({ error: 'Laudo sem arquivo.' }, { status: 422 })
 
   // Envia o conteúdo do PDF direto (base64) — o endpoint /api/pdf agora exige

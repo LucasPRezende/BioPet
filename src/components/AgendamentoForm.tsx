@@ -59,7 +59,7 @@ interface PcrExame {
 
 interface VetOpt    { id: number; nome: string }
 interface PetOpt    { id: number; nome: string; especie: string | null; raca: string | null; falecido?: boolean }
-interface TutorInfo { id: number; nome: string | null; telefone: string; cpf?: string | null }
+interface TutorInfo { id: number; nome: string | null; telefone: string; cpf?: string | null; tem_cpf?: boolean }
 
 export interface AgendamentoFormProps {
   modo:       'admin' | 'clinica'
@@ -227,6 +227,7 @@ export function AgendamentoForm({ modo, onClose, onCreated, dataPadrao }: Agenda
   const [examesDisponiveis,    setExamesDisponiveis]    = useState<ExameInfo[]>([])
   const [examesSelecionados,   setExamesSelecionados]   = useState<ExameInfo[]>([])
   const [examesQuantidade,     setExamesQuantidade]     = useState<Record<string, number>>({})
+  const [buscaExame,           setBuscaExame]           = useState('')
   const [vets,                 setVets]                 = useState<VetOpt[]>([])
   const [vetId,                setVetId]                = useState('')
   const [observacoes,          setObservacoes]          = useState('')
@@ -491,11 +492,12 @@ export function AgendamentoForm({ modo, onClose, onCreated, dataPadrao }: Agenda
   }, [buscaQuery, tutorInfo, modo])
 
   function selecionarTutor(t: TutorInfo & { pets?: PetOpt[] }) {
+    const jaTemCpf = Boolean(t.cpf || t.tem_cpf)
     setTutorInfo(t)
     setTelefone(t.telefone)
     setTutorNome(t.nome ?? '')
     setCpfTutor(t.cpf ? formatCPFInput(t.cpf) : '')
-    setCpfSomenteLeitura(!!t.cpf)
+    setCpfSomenteLeitura(jaTemCpf)
     setPetsDisponiveis((t.pets ?? []).filter(p => !p.falecido))
     setPetSelecionado(null)
     setNovoPet(false)
@@ -678,7 +680,8 @@ export function AgendamentoForm({ modo, onClose, onCreated, dataPadrao }: Agenda
       encaixe,
       notificar,
     }
-    if (cpfTutor.trim()) base.cpf = cpfTutor.replace(/\D/g, '')
+    const cpfDigits = cpfTutor.replace(/\D/g, '')
+    if (!cpfSomenteLeitura && cpfDigits.length > 0) base.cpf = cpfDigits
     if (petSelecionado && !novoPet) { base.pet_id = petSelecionado.id }
     else {
       base.pet_nome        = petNome.trim()
@@ -714,10 +717,11 @@ export function AgendamentoForm({ modo, onClose, onCreated, dataPadrao }: Agenda
     setBuscaQuery(''); setTelefone(''); setTutorInfo(null); setTutorNovo(false); setTutorNome(''); setCpfTutor(''); setCpfSomenteLeitura(false); setBuscaResultados([])
     setPetSelecionado(null); setNovoPet(false); setPetNome(''); setPetEspecie(''); setPetRaca('')
     setPetPelagem(''); setPetNascimento(''); setPetSexo(''); setPetCastrado(false); setPetTemperamento('')
-    setExamesSelecionados([]); setVetId(''); setObservacoes('')
+    setExamesSelecionados([]); setExamesQuantidade({}); setBuscaExame(''); setVetId(''); setObservacoes('')
     setSedacaoNecessaria(false); setPetInternado(false); setNotificar(true)
-    setPagamentoResp('tutor'); setFormaPagamento('pix'); setEntregaPagamento('link'); setGratuito(false)
-    setData(dataPadrao ?? ''); setHoraSelecionada(''); setEncaixe(false)
+    setPagamentoResp('tutor'); setClinicaId(''); setClinicaComissaoId(''); setFormaPagamento('pix'); setEntregaPagamento('link'); setGratuito(false)
+    setDescontos({}); setDescontosAbertos(new Set())
+    setData(dataPadrao ?? ''); setHorariosLivres([]); setHoraSelecionada(''); setEncaixe(false)
     setBioquimicaSelecionados([]); setTesteRapidoSelecionados([]); setPcrSelecionados([]); setEstudosAdicionaisDesc([]); setDescricoesPorExame({}); setErro('')
   }
 
@@ -827,7 +831,7 @@ export function AgendamentoForm({ modo, onClose, onCreated, dataPadrao }: Agenda
             <input type="text" inputMode="numeric" value={cpfTutor}
               onChange={e => setCpfTutor(formatCPFInput(e.target.value))}
               readOnly={cpfSomenteLeitura}
-              placeholder="000.000.000-00"
+              placeholder={cpfSomenteLeitura && !cpfTutor ? '***.***.***-**' : '000.000.000-00'}
               className={INPUT + (cpfSomenteLeitura ? ' bg-gray-50 text-gray-500 cursor-not-allowed' : '')} />
             {cpfSomenteLeitura ? (
               <p className="text-xs text-gray-400 mt-1">
@@ -924,16 +928,32 @@ export function AgendamentoForm({ modo, onClose, onCreated, dataPadrao }: Agenda
   }
 
   function renderStep2() {
+    const qExame = buscaExame.trim().toLowerCase()
+    const listaExames = qExame
+      ? examesVisiveis.filter(ex => ex.tipo_exame.toLowerCase().includes(qExame) || examesSelecionados.some(s => s.tipo_exame === ex.tipo_exame))
+      : examesVisiveis
+
     return (
       <>
         {/* Exames */}
         <div>
           <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Exames <span className="text-red-400">*</span></label>
+          {examesVisiveis.length > 5 && (
+            <input
+              type="text"
+              value={buscaExame}
+              onChange={e => setBuscaExame(e.target.value)}
+              placeholder="Filtrar exame pelo nome..."
+              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mb-2.5 focus:outline-none focus:ring-2 focus:ring-[#8a6e36] bg-white"
+            />
+          )}
           {examesVisiveis.length === 0 ? (
             <p className="text-sm text-gray-400 py-4 text-center">Nenhum exame disponível.</p>
+          ) : listaExames.length === 0 ? (
+            <p className="text-sm text-gray-400 py-4 text-center">Nenhum exame encontrado para &ldquo;{buscaExame}&rdquo;.</p>
           ) : (
             <div className="space-y-2">
-              {examesVisiveis.map(ex => {
+              {listaExames.map(ex => {
                 const sel   = examesSelecionados.some(e => e.tipo_exame === ex.tipo_exame)
                 const isBio = ex.tipo_exame === 'Bioquímica'
                 const isTeste = ex.tipo_exame === 'Teste Rápido'
@@ -945,17 +965,21 @@ export function AgendamentoForm({ modo, onClose, onCreated, dataPadrao }: Agenda
                   <div key={ex.tipo_exame}>
                     <button type="button" onClick={() => toggleExame(ex)}
                       className={`w-full text-left px-4 py-3 rounded-xl border transition ${sel ? 'bg-[#19202d] text-white border-[#19202d]' : 'border-gray-200 hover:border-[#8a6e36] hover:bg-amber-50'}`}>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-3 min-w-0">
                           <span className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 ${sel ? 'border-white bg-white' : 'border-gray-300'}`}>
                             {sel && <span className="w-2 h-2 bg-[#19202d] rounded-sm" />}
                           </span>
-                          <span className="font-semibold text-sm">{ex.tipo_exame}</span>
+                          <span className="font-semibold text-sm truncate">{ex.tipo_exame}</span>
                         </div>
                         <div className="text-right text-xs shrink-0 ml-2">
                           <span className={sel ? 'text-gray-300' : 'text-gray-400'}>{ex.duracao_minutos} min</span>
                           {(isBio || isTeste || isPcr) && <span className={`ml-3 font-medium ${sel ? 'text-[#c4a35a]' : 'text-gray-400'}`}>preços por exame</span>}
-                          {!isBio && !isTeste && !isPcr && ex.valor_pix != null && <span className={`ml-3 font-semibold ${sel ? 'text-[#c4a35a]' : 'text-[#8a6e36]'}`}>{brl(ex.valor_pix)}</span>}
+                          {!isBio && !isTeste && !isPcr && ex.valor_pix != null && (
+                            Number(ex.valor_pix) > 0
+                              ? <span className={`ml-3 font-semibold ${sel ? 'text-[#c4a35a]' : 'text-[#8a6e36]'}`}>{brl(ex.valor_pix)}</span>
+                              : <span className={`ml-3 font-medium ${sel ? 'text-[#c4a35a]' : 'text-gray-400'}`}>sob consulta</span>
+                          )}
                         </div>
                       </div>
                     </button>

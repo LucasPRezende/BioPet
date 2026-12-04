@@ -22,9 +22,12 @@ export async function PUT(request: NextRequest) {
   if (!cookie) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 })
   const session = await parseSystemSession(cookie)
   if (!session) return NextResponse.json({ error: 'Sessão inválida.' }, { status: 401 })
+  if (session.role !== 'admin') return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 })
 
-  const rows: { especie: string; filhote_ate_meses: number | null; adulto_ate_meses: number | null }[] =
-    await request.json()
+  const rows = await request.json().catch(() => null)
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return NextResponse.json({ error: 'Lista de faixas etárias inválida.' }, { status: 400 })
+  }
 
   const { error } = await supabase
     .from('faixas_etarias')

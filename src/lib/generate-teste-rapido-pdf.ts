@@ -1,7 +1,7 @@
 import 'server-only'
 import fs from 'fs'
 import path from 'path'
-import { launchBrowser } from './chromium'
+import { launchBrowser, configureSafePdfPage } from './chromium'
 
 export type ResultadoStatus = 'neg' | 'pos' | 'nreag' | 'reag' | 'indet'
 
@@ -195,6 +195,7 @@ export async function generateTesteRapidoPDF(data: TesteRapidoPDFData): Promise<
   const browser = await launchBrowser()
   try {
     const page = await browser.newPage()
+    await configureSafePdfPage(page)
     await page.setViewport({ width: 1240, height: 1754, deviceScaleFactor: 2 })
     await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30_000 })
     const pdf = await page.pdf({

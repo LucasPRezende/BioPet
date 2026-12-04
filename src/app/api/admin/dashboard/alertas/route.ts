@@ -76,14 +76,15 @@ export async function GET(request: NextRequest) {
       }))
   }
 
-  // 3) Todos os agendamentos com pagamento pendente (não só hoje)
-  const { data: pagPend } = await supabase
+  // 3) Todos os agendamentos com pagamento pendente (não só hoje; exclui cancelado e faltou)
+  const { data: pagPendRaw } = await supabase
     .from('agendamentos')
-    .select('id, tipo_exame, valor, status_pagamento, pagamento_responsavel, data_hora, pets(nome), tutores(nome)')
+    .select('id, status, tipo_exame, valor, status_pagamento, pagamento_responsavel, data_hora, pets(nome), tutores(nome)')
     .in('status_pagamento', ['pendente', 'a_receber'])
-    .neq('status', 'cancelado')
+    .not('status', 'in', '("cancelado","faltou")')
     .neq('forma_pagamento', 'gratuito')
     .order('data_hora', { ascending: true })
+  const pagPend = (pagPendRaw ?? []).filter(r => r.status !== 'cancelado' && r.status !== 'faltou')
 
   // 4) Estoque de consumíveis: abaixo do mínimo (ou negativo) e lotes com
   //    validade vencida / vencendo. Falha aqui não derruba os outros alertas.

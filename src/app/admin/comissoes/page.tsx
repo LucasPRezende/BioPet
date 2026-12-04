@@ -477,7 +477,7 @@ function CamposExame({ f, set, agrupador, mostrarNome }: {
           <Toggle on={f.varia_por_horario} onClick={() => set('varia_por_horario', !f.varia_por_horario)}
             label="Preço diferente fora do horário comercial" />
           {f.varia_por_horario ? (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="bg-blue-50 rounded-xl p-3 space-y-2">
                 <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wide">Horário comercial</p>
                 <NumInput label="Pix (R$)"    value={f.preco_pix_comercial}    onChange={v => set('preco_pix_comercial', v)}    dica={dica('preco_pix_comercial')} />
@@ -1338,12 +1338,32 @@ export default function ComissoesPage() {
     window.setTimeout(() => setDestacados(new Set()), 3000)
   }
 
-  // Ordem salva na hora (como sempre foi): troca a ordem dos dois itens.
+  // Ordem salva na hora (como sempre foi): troca a ordem dos dois itens e já
+  // reordena a tela, sem esperar o recarregar. Se os dois tinham a mesma ordem
+  // (empate), trocar não mudaria nada: desempata pela posição na lista.
   async function reordenar(tipo: TipoSub, a: { id: number; ordem: number }, b: { id: number; ordem: number }) {
     const patch = (id: number, ordem: number) => fetch(`${SUB[tipo].api}/${id}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ordem }),
     })
-    await Promise.all([patch(a.id, b.ordem), patch(b.id, a.ordem)])
+    const lista: { id: number }[] = tipo === 'bioquimica' ? bios : tipo === 'teste' ? testes : pcrs
+    const ia = lista.findIndex(x => x.id === a.id)
+    const ib = lista.findIndex(x => x.id === b.id)
+    const empate = a.ordem === b.ordem
+    const novaA  = empate ? ib + 1 : b.ordem
+    const novaB  = empate ? ia + 1 : a.ordem
+    const trocar = <T extends { id: number; ordem: number }>(arr: T[]): T[] => {
+      const i = arr.findIndex(x => x.id === a.id)
+      const j = arr.findIndex(x => x.id === b.id)
+      if (i < 0 || j < 0) return arr
+      const out = [...arr]
+      out[i] = { ...arr[j], ordem: novaB }
+      out[j] = { ...arr[i], ordem: novaA }
+      return out
+    }
+    if (tipo === 'bioquimica') setBios(trocar)
+    else if (tipo === 'teste') setTestes(trocar)
+    else setPcrs(trocar)
+    await Promise.all([patch(a.id, novaA), patch(b.id, novaB)])
     await carregar()
   }
 

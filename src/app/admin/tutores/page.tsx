@@ -20,7 +20,29 @@ interface Tutor {
   agendamentos:  { id: number }[]
 }
 
-const SEXOS = ['Macho', 'Fêmea', 'Não informado']
+const TEMPERAMENTOS = [
+  { value: 'docil',   label: 'Dócil' },
+  { value: 'manso',   label: 'Manso' },
+  { value: 'medroso', label: 'Medroso' },
+  { value: 'reativo', label: 'Reativo' },
+  { value: 'bravo',   label: 'Bravo' },
+]
+
+function normSexo(raw: string | null | undefined): string {
+  const s = (raw ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  if (s === 'macho') return 'macho'
+  if (s === 'femea') return 'femea'
+  return ''
+}
+
+function normTemperamento(raw: string | null | undefined): string {
+  const t = (raw ?? '').trim()
+  if (!t) return ''
+  const ascii = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const match = TEMPERAMENTOS.find(opt => opt.value === ascii)
+  return match ? match.value : t
+}
+
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('pt-BR', { day:'2-digit', month:'short', year:'numeric' })
 }
@@ -118,7 +140,7 @@ export default function TutoresPage() {
     const res = await fetch(`/api/tutores/${editTutor.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...editTutorForm, cpf: editTutorForm.cpf.replace(/\D/g,'') || undefined }),
+      body: JSON.stringify({ ...editTutorForm, cpf: editTutorForm.cpf.replace(/\D/g,'') || null }),
     })
     if (res.ok) {
       await load()
@@ -133,7 +155,16 @@ export default function TutoresPage() {
   // ── Editar pet ────────────────────────────────────────────────────────────
   function openEditPet(pet: Pet) {
     setEditPet(pet)
-    setEditPetForm({ nome: pet.nome, especie: pet.especie ?? '', raca: pet.raca ?? '', sexo: pet.sexo ?? '', pelagem: pet.pelagem ?? '', data_nascimento: pet.data_nascimento ?? '', castrado: pet.castrado ?? false, temperamento: pet.temperamento ?? '' })
+    setEditPetForm({
+      nome: pet.nome,
+      especie: pet.especie ?? '',
+      raca: pet.raca ?? '',
+      sexo: normSexo(pet.sexo),
+      pelagem: pet.pelagem ?? '',
+      data_nascimento: pet.data_nascimento ?? '',
+      castrado: pet.castrado ?? false,
+      temperamento: normTemperamento(pet.temperamento),
+    })
     setEditPetError('')
   }
 
@@ -183,22 +214,22 @@ export default function TutoresPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <main className="max-w-5xl mx-auto px-4 py-7 space-y-5">
+    <div className="min-h-screen bg-gray-50 overflow-x-hidden">
+      <main className="max-w-5xl w-full min-w-0 mx-auto px-4 py-6 sm:py-7 space-y-5">
 
         {/* Resumo */}
         {!loading && (
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
             {[
               { label: 'Resp. Legais', value: tutores.length },
               { label: 'Pets',         value: totalPets },
               { label: 'Agendamentos', value: totalAgendamentos },
             ].map(c => (
-              <div key={c.label} className="bg-white rounded-xl border shadow-sm overflow-hidden">
+              <div key={c.label} className="min-w-0 bg-white rounded-xl border shadow-sm overflow-hidden">
                 <div className="h-1 bg-gold-stripe" />
-                <div className="p-4 text-center">
-                  <p className="text-2xl font-bold text-[#19202d]">{c.value}</p>
-                  <p className="text-xs text-gray-400 font-semibold uppercase tracking-wide mt-0.5">{c.label}</p>
+                <div className="p-3 sm:p-4 text-center">
+                  <p className="text-xl sm:text-2xl font-bold text-[#19202d]">{c.value}</p>
+                  <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase tracking-wide mt-0.5 truncate">{c.label}</p>
                 </div>
               </div>
             ))}
@@ -208,17 +239,17 @@ export default function TutoresPage() {
         {/* Busca + novo tutor */}
         <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
           <div className="h-1 bg-gold-stripe" />
-          <div className="p-4 flex gap-3">
+          <div className="p-4 flex flex-col sm:flex-row gap-2.5 sm:gap-3">
             <input
               type="text"
               value={busca}
               onChange={e => setBusca(e.target.value)}
-              placeholder="Buscar por nome, telefone, CPF ou nome do pet..."
-              className="flex-1 border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#8a6e36]"
+              placeholder="Buscar por nome, telefone, CPF ou pet..."
+              className="w-full sm:flex-1 min-w-0 border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#8a6e36]"
             />
             <button
               onClick={() => { setNovoTutorForm({ nome: '', telefone: '', cpf: '' }); setNovoTutorError(''); setNovoTutorModal(true) }}
-              className="shrink-0 bg-[#c4a35a] hover:bg-[#a88a47] text-white font-bold px-4 py-2.5 rounded-lg text-sm transition"
+              className="w-full sm:w-auto shrink-0 bg-[#c4a35a] hover:bg-[#a88a47] text-white font-bold px-4 py-2.5 rounded-lg text-sm transition text-center"
             >
               + Novo resp. legal
             </button>
@@ -465,10 +496,10 @@ export default function TutoresPage() {
                   <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Temperamento</label>
                   <select value={editPetForm.temperamento} onChange={e => setEditPetForm(p => ({ ...p, temperamento: e.target.value }))} className={INPUT}>
                     <option value="">—</option>
-                    <option value="manso">Manso</option>
-                    <option value="medroso">Medroso</option>
-                    <option value="reativo">Reativo</option>
-                    <option value="bravo">Bravo</option>
+                    {TEMPERAMENTOS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                    {editPetForm.temperamento && !TEMPERAMENTOS.some(t => t.value === editPetForm.temperamento) && (
+                      <option value={editPetForm.temperamento}>{editPetForm.temperamento}</option>
+                    )}
                   </select>
                 </div>
               </div>
@@ -541,12 +572,15 @@ export default function TutoresPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Nascimento</label>
+                  <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Data de Nascimento</label>
                   <input type="date" value={petForm.data_nascimento} onChange={e => setPetForm(p => ({ ...p, data_nascimento: e.target.value }))} className={INPUT} />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Temperamento</label>
-                  <input type="text" value={petForm.temperamento} onChange={e => setPetForm(p => ({ ...p, temperamento: e.target.value }))} placeholder="Ex: Dócil" className={INPUT} />
+                  <select value={petForm.temperamento} onChange={e => setPetForm(p => ({ ...p, temperamento: e.target.value }))} className={INPUT}>
+                    <option value="">—</option>
+                    {TEMPERAMENTOS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                  </select>
                 </div>
               </div>
               <label className="flex items-center gap-2 text-sm text-[#19202d] cursor-pointer">

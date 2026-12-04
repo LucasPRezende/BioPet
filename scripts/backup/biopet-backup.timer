@@ -1,0 +1,10 @@
+[Unit]
+Description=Run BioPet 3-2-1 Backup twice daily (03:00 and 13:00)
+
+[Timer]
+OnCalendar=*-*-* 03,13:00:00
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

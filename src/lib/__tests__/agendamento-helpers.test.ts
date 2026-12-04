@@ -15,6 +15,13 @@ import {
   reprecificarAgendamento,
   verificarConflito,
   reconciliarLinkPagamento,
+  resolverComissoes,
+  resolverDuracoesExames,
+  CatalogoInvalidoError,
+  insertExames,
+  insertBioquimica,
+  insertTestesRapidos,
+  insertPcrs,
   type EstadoPagamento,
 } from '@/lib/agendamento-helpers'
 
@@ -164,6 +171,14 @@ describe('reprecificarAgendamento — edição pela equipe (4.B)', () => {
     expect(fake.updates).toHaveLength(0)
   })
 
+  it('PCR gravado entra no recálculo (não vira R$ 0 na edição)', async () => {
+    fake.tabelas.agendamentos = [ag()]
+    fake.tabelas.agendamento_exames = [exameGravado({ tipo_exame: 'PCR', valor: 200 })]
+    fake.tabelas.agendamento_pcr = [{ pcr_id: 7, valor_pix: 200, valor_cartao: 220, comissao: 30 }]
+    await reprecificarAgendamento(9)
+    expect(fake.updatesDe('agendamento_exames')[0]).toMatchObject({ valor: 200 })
+  })
+
   it('agendamento antigo sem linhas de exame não tem o total zerado', async () => {
     fake.tabelas.agendamentos = [ag()]
     fake.tabelas.agendamento_exames = []
@@ -247,5 +262,110 @@ describe('reconciliarLinkPagamento', () => {
     await reconciliarLinkPagamento(1, base, { ...base, ...mudanca })
     expect(expirarPreferenciaMp).toHaveBeenCalledWith('pref-antiga')
     expect(fake.updatesDe('agendamentos')).toEqual([{ mp_init_point: null, mp_preference_id: null, pix_token: null }])
+  })
+})
+
+describe('resolverComissoes — catálogo no banco é fonte única de preço e comissão', () => {
+  it('sobrescreve valor_pix, valor_cartao (com fallback para preco_pix) e comissao enviados pelo cliente', async () => {
+    fake.tabelas.bioquimica_exames = [
+      { id: 10, preco_pix: 35, preco_cartao: 40, comissao: 8, ativo: true },
+      { id: 11, preco_pix: 22, preco_cartao: null, comissao: 4, ativo: true },
+    ]
+    fake.tabelas.testes_rapidos = [
+      { id: 20, preco_pix: 120, preco_cartao: 135, comissao: 25, ativo: true },
+    ]
+
+    const res = await resolverComissoes(
+      [
+        { bioquimica_exame_id: 10, valor_pix: 0.01, valor_cartao: 0.01, comissao: 9999 },
+        { bioquimica_exame_id: 11, valor_pix: 0, valor_cartao: 0, comissao: -50 },
+      ],
+      [{ teste_rapido_id: 20, valor_pix: 1, valor_cartao: 1, comissao: 500 }],
+      { validarExistencia: true, exigirAtivo: true },
+    )
+
+    expect(res.bio).toEqual([
+      { bioquimica_exame_id: 10, valor_pix: 35, valor_cartao: 40, comissao: 8 },
+      { bioquimica_exame_id: 11, valor_pix: 22, valor_cartao: 22, comissao: 4 },
+    ])
+    expect(res.testes).toEqual([
+      { teste_rapido_id: 20, valor_pix: 120, valor_cartao: 135, comissao: 25 },
+    ])
+  })
+
+  it('PCR também vem de exames_pcr; gratuito zera só a comissão, não o preço de catálogo', async () => {
+    fake.tabelas.exames_pcr = [{ id: 7, preco_pix: 200, preco_cartao: 220, comissao: 30, ativo: true }]
+    fake.tabelas.testes_rapidos = [{ id: 20, preco_pix: 120, preco_cartao: 135, comissao: 25, ativo: true }]
+
+    const pago = await resolverComissoes([], [], {
+      pcrs: [{ pcr_id: 7, valor_pix: 0.01, valor_cartao: 0.01, comissao: 999 }], validarExistencia: true,
+    })
+    expect(pago.pcrs).toEqual([{ pcr_id: 7, valor_pix: 200, valor_cartao: 220, comissao: 30 }])
+
+    const gratis = await resolverComissoes([], [{ teste_rapido_id: 20, valor_pix: 1, valor_cartao: 1 }], {
+      gratuito: true, pcrs: [{ pcr_id: 7, valor_pix: 1, valor_cartao: 1 }],
+    })
+    expect(gratis.testes).toEqual([{ teste_rapido_id: 20, valor_pix: 120, valor_cartao: 135, comissao: 0 }])
+    expect(gratis.pcrs).toEqual([{ pcr_id: 7, valor_pix: 200, valor_cartao: 220, comissao: 0 }])
+
+    await expect(
+      resolverComissoes([], [], { pcrs: [{ pcr_id: 999, valor_pix: 1, valor_cartao: 1 }], validarExistencia: true }),
+    ).rejects.toBeInstanceOf(CatalogoInvalidoError)
+  })
+
+  it('sem validarExistencia, ID fora do catálogo fica com comissão 0 e mantém o valor recebido', async () => {
+    fake.tabelas.bioquimica_exames = []
+    const res = await resolverComissoes([{ bioquimica_exame_id: 5, valor_pix: 10, valor_cartao: 12, comissao: 3 }], [])
+    expect(res.bio).toEqual([{ bioquimica_exame_id: 5, valor_pix: 10, valor_cartao: 12, comissao: 0 }])
+  })
+
+  it('validarExistencia + exigirAtivo: rejeita IDs inválidos, inexistentes ou inativos', async () => {
+    fake.tabelas.bioquimica_exames = [{ id: 10, preco_pix: 35, preco_cartao: 40, comissao: 8, ativo: false }]
+    fake.tabelas.testes_rapidos = []
+
+    await expect(
+      resolverComissoes([{ bioquimica_exame_id: 0, valor_pix: 10, valor_cartao: 10 }], [], { validarExistencia: true }),
+    ).rejects.toBeInstanceOf(CatalogoInvalidoError)
+
+    await expect(
+      resolverComissoes([{ bioquimica_exame_id: 999, valor_pix: 10, valor_cartao: 10 }], [], { validarExistencia: true }),
+    ).rejects.toBeInstanceOf(CatalogoInvalidoError)
+
+    await expect(
+      resolverComissoes([{ bioquimica_exame_id: 10, valor_pix: 10, valor_cartao: 10 }], [], { validarExistencia: true, exigirAtivo: true }),
+    ).rejects.toBeInstanceOf(CatalogoInvalidoError)
+  })
+})
+
+describe('resolverDuracoesExames e propagação de erros de escrita', () => {
+  it('substitui duracao_minutos enviada pelo cliente pela tabela comissoes_exame (default 30 min)', async () => {
+    fake.tabelas.comissoes_exame = [{ tipo_exame: 'Ultrassom Abdominal', duracao_minutos: 45 }]
+    const res = await resolverDuracoesExames([
+      { tipo_exame: 'Ultrassom Abdominal', duracao_minutos: 1, valor: 180 },
+      { tipo_exame: 'Exame Sem Duracao', duracao_minutos: 5, valor: 90 },
+    ])
+    expect(res.map(e => e.duracao_minutos)).toEqual([45, 30])
+  })
+
+  it('propaga erros do banco em insertExames, insertBioquimica, insertTestesRapidos, insertPcrs e recalcularTotal', async () => {
+    fake.erros.agendamento_exames = 'falha insert exames'
+    await expect(insertExames(1, [ultra()])).rejects.toThrow(/insertExames/)
+
+    fake.reset()
+    fake.erros.agendamento_bioquimica = 'falha insert bio'
+    await expect(insertBioquimica(1, [{ bioquimica_exame_id: 1, valor_pix: 10, valor_cartao: 10 }])).rejects.toThrow(/insertBioquimica/)
+
+    fake.reset()
+    fake.erros.agendamento_testes_rapidos = 'falha insert tr'
+    await expect(insertTestesRapidos(1, [{ teste_rapido_id: 1, valor_pix: 80, valor_cartao: 90 }])).rejects.toThrow(/insertTestesRapidos/)
+
+    fake.reset()
+    fake.erros.agendamento_pcr = 'falha insert pcr'
+    await expect(insertPcrs(1, [{ pcr_id: 1, valor_pix: 200, valor_cartao: 220 }])).rejects.toThrow(/insertPcrs/)
+
+    fake.reset()
+    fake.tabelas.agendamentos = [{ forma_pagamento: 'pix' }]
+    fake.erros.agendamento_exames = 'falha leitura'
+    await expect(recalcularTotal(1)).rejects.toThrow(/recalcularTotal/)
   })
 })

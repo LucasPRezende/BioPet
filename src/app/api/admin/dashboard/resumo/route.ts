@@ -20,11 +20,11 @@ export async function GET(request: NextRequest) {
     .select('id, valor, status_pagamento, pagamento_responsavel, clinica_id, forma_pagamento, entrega_pagamento, data_hora, status, tutor_id, vet_extracao_id, comissao_extracao, agendamento_exames(desconto)')
     .gte('data_hora', `${inicio}T00:00:00`)
     .lte('data_hora', `${fim}T23:59:59`)
-    .neq('status', 'cancelado')
+    .not('status', 'in', '("cancelado","faltou")')
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  const all = ags ?? []
+  const all = (ags ?? []).filter(r => r.status !== 'cancelado' && r.status !== 'faltou')
   const sum = (list: typeof all) => list.reduce((s, r) => s + Number(r.valor ?? 0), 0)
 
   // Total de descontos concedidos no período (soma agendamento_exames.desconto)
@@ -34,23 +34,24 @@ export async function GET(request: NextRequest) {
   }, 0)
 
   const recebidos      = all.filter(r => r.status_pagamento === 'pago' || r.status_pagamento === 'pago_clinica')
+  const recebidosTutor = recebidos.filter(r => r.status_pagamento === 'pago')
   const aReceberList   = all.filter(r => r.status_pagamento === 'a_receber' || r.status_pagamento === 'pendente')
   const gratuitos      = all.filter(r => r.forma_pagamento === 'gratuito')
   const antecipados    = recebidos.filter(r => r.data_hora.slice(0, 10) > hoje)
 
-  // Breakdown por método de pagamento — recebidos
-  const pixPresencialRec    = sum(recebidos.filter(r => r.forma_pagamento === 'pix'    && r.entrega_pagamento === 'presencial'))
-  const pixLinkRec          = sum(recebidos.filter(r => r.forma_pagamento === 'pix'    && r.entrega_pagamento === 'link'))
-  const cartaoPresencialRec = sum(recebidos.filter(r => r.forma_pagamento === 'cartao' && r.entrega_pagamento === 'presencial'))
-  const cartaoLinkRec       = sum(recebidos.filter(r => r.forma_pagamento === 'cartao' && r.entrega_pagamento === 'link'))
-  const clinicaRec          = sum(all.filter(r => r.status_pagamento === 'pago_clinica'))
+  // Breakdown por método de pagamento — recebidos (partição disjunta: tutor direto vs repasse clínica)
+  const pixPresencialRec    = sum(recebidosTutor.filter(r => r.forma_pagamento === 'pix'    && r.entrega_pagamento === 'presencial'))
+  const pixLinkRec          = sum(recebidosTutor.filter(r => r.forma_pagamento === 'pix'    && r.entrega_pagamento !== 'presencial'))
+  const cartaoPresencialRec = sum(recebidosTutor.filter(r => r.forma_pagamento === 'cartao' && r.entrega_pagamento === 'presencial'))
+  const cartaoLinkRec       = sum(recebidosTutor.filter(r => r.forma_pagamento === 'cartao' && r.entrega_pagamento !== 'presencial'))
+  const clinicaRec          = sum(recebidos.filter(r => r.status_pagamento === 'pago_clinica'))
 
-  // A receber por origem
+  // A receber por origem (partição disjunta: clínica vs tutor presencial vs tutor link/a definir)
   const aReceberTutorPresencial = sum(aReceberList.filter(r =>
     r.pagamento_responsavel !== 'clinica' && r.entrega_pagamento === 'presencial'
   ))
   const aReceberTutorLink = sum(aReceberList.filter(r =>
-    r.pagamento_responsavel !== 'clinica' && (r.entrega_pagamento === 'link' || r.status_pagamento === 'pendente')
+    r.pagamento_responsavel !== 'clinica' && r.entrega_pagamento !== 'presencial'
   ))
   const aReceberClinica = sum(aReceberList.filter(r =>
     r.pagamento_responsavel === 'clinica'

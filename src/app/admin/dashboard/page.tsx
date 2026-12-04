@@ -371,7 +371,7 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
       body: JSON.stringify({ agendamento_ids: Array.from(selected) }),
     })
     if (!res.ok) { const d = await res.json(); setError(d.error ?? 'Erro ao confirmar.') }
-    else { onRepasseConfirmado() }
+    else { setSelected(new Set()); onRepasseConfirmado() }
     setSaving(false)
   }
 
@@ -383,7 +383,7 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
       body: JSON.stringify({ agendamento_ids: Array.from(selectedCom) }),
     })
     if (!res.ok) { const d = await res.json(); setErrorCom(d.error ?? 'Erro ao confirmar.') }
-    else { onRepasseConfirmado() }
+    else { setSelectedCom(new Set()); onRepasseConfirmado() }
     setSavingCom(false)
   }
 
@@ -410,6 +410,7 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
                   {selected.size === pendentes.length ? 'Desmarcar todos' : 'Selecionar todos'}
                 </button>
               </div>
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-xs text-gray-400 uppercase">
@@ -428,12 +429,13 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
                       </td>
                       <td className="py-2 px-2 font-medium text-[#19202d]">{ag.pet_nome}</td>
                       <td className="py-2 px-2 text-gray-600">{ag.tipo_exame}</td>
-                      <td className="py-2 px-2 text-gray-500">{formatDateTime(ag.data_hora)}</td>
-                      <td className="py-2 px-2 text-right text-indigo-700">{formatBRL(ag.valor ?? 0)}</td>
+                      <td className="py-2 px-2 text-gray-500 whitespace-nowrap">{formatDateTime(ag.data_hora)}</td>
+                      <td className="py-2 px-2 text-right text-indigo-700 whitespace-nowrap">{formatBRL(ag.valor ?? 0)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </div>
               {error && <p className="text-xs text-red-600 mt-2">{error}</p>}
               <div className="mt-3">
                 <button onClick={confirmarRepasse} disabled={!selected.size || saving}
@@ -457,6 +459,7 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
                   {selectedCom.size === comissaoPendente.length ? 'Desmarcar todos' : 'Selecionar todos'}
                 </button>
               </div>
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-xs text-gray-400 uppercase">
@@ -475,12 +478,13 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
                       </td>
                       <td className="py-2 px-2 font-medium text-[#19202d]">{ag.pet_nome}</td>
                       <td className="py-2 px-2 text-gray-600">{ag.comissao_exame}</td>
-                      <td className="py-2 px-2 text-gray-500">{formatDateTime(ag.data_hora)}</td>
-                      <td className="py-2 px-2 text-right text-amber-700">{formatBRL(ag.comissao_valor)}</td>
+                      <td className="py-2 px-2 text-gray-500 whitespace-nowrap">{formatDateTime(ag.data_hora)}</td>
+                      <td className="py-2 px-2 text-right text-amber-700 whitespace-nowrap">{formatBRL(ag.comissao_valor)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </div>
               {errorCom && <p className="text-xs text-red-600 mt-2">{errorCom}</p>}
               <div className="mt-3">
                 <button onClick={confirmarComissao} disabled={!selectedCom.size || savingCom}
@@ -499,6 +503,7 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
               <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">
                 Pagamento direto à BioPet ({diretos.length})
               </h4>
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-xs text-gray-400 uppercase">
@@ -514,17 +519,18 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
                     <tr key={ag.id} className="hover:bg-gray-50">
                       <td className="py-2 px-2 font-medium text-[#19202d]">{ag.pet_nome}</td>
                       <td className="py-2 px-2 text-gray-600">{ag.tipo_exame}</td>
-                      <td className="py-2 px-2 text-gray-500">{formatDateTime(ag.data_hora)}</td>
+                      <td className="py-2 px-2 text-gray-500 whitespace-nowrap">{formatDateTime(ag.data_hora)}</td>
                       <td className="py-2 px-2">
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200">
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200 whitespace-nowrap">
                           {PAG_LABELS[ag.status_pagamento] ?? ag.status_pagamento}
                         </span>
                       </td>
-                      <td className="py-2 px-2 text-right text-gray-700">{formatBRL(ag.valor ?? 0)}</td>
+                      <td className="py-2 px-2 text-right text-gray-700 whitespace-nowrap">{formatBRL(ag.valor ?? 0)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
 
@@ -534,6 +540,7 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
               <h4 className="text-xs font-bold text-green-600 uppercase tracking-wide mb-2">
                 Repasse confirmado ({confirmados.length})
               </h4>
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-xs text-gray-400 uppercase">
@@ -548,12 +555,13 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
                     <tr key={ag.id} className="hover:bg-green-50/20">
                       <td className="py-2 px-2 font-medium text-[#19202d]">{ag.pet_nome}</td>
                       <td className="py-2 px-2 text-gray-600">{ag.tipo_exame}</td>
-                      <td className="py-2 px-2 text-gray-500">{ag.repasse_em ? formatDateTime(ag.repasse_em) : '—'}</td>
-                      <td className="py-2 px-2 text-right text-green-700">{formatBRL(ag.valor ?? 0)}</td>
+                      <td className="py-2 px-2 text-gray-500 whitespace-nowrap">{ag.repasse_em ? formatDateTime(ag.repasse_em) : '—'}</td>
+                      <td className="py-2 px-2 text-right text-green-700 whitespace-nowrap">{formatBRL(ag.valor ?? 0)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
 
@@ -563,6 +571,7 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
               <h4 className="text-xs font-bold text-green-600 uppercase tracking-wide mb-2">
                 Comissão paga ({comissaoPaga.length})
               </h4>
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-xs text-gray-400 uppercase">
@@ -577,12 +586,13 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
                     <tr key={ag.id} className="hover:bg-green-50/20">
                       <td className="py-2 px-2 font-medium text-[#19202d]">{ag.pet_nome}</td>
                       <td className="py-2 px-2 text-gray-600">{ag.comissao_exame}</td>
-                      <td className="py-2 px-2 text-gray-500">{ag.comissao_clinica_em ? formatDateTime(ag.comissao_clinica_em) : '—'}</td>
-                      <td className="py-2 px-2 text-right text-green-700">{formatBRL(ag.comissao_valor)}</td>
+                      <td className="py-2 px-2 text-gray-500 whitespace-nowrap">{ag.comissao_clinica_em ? formatDateTime(ag.comissao_clinica_em) : '—'}</td>
+                      <td className="py-2 px-2 text-right text-green-700 whitespace-nowrap">{formatBRL(ag.comissao_valor)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
 
@@ -611,6 +621,7 @@ export default function DashboardPage() {
   const [clinicaModal,   setClinicaModal]   = useState<ClinicaRow | null>(null)
   const [showFaltaLaudo, setShowFaltaLaudo] = useState(false)
   const [showFaltaPag,   setShowFaltaPag]   = useState(false)
+  const [showAlertas,    setShowAlertas]    = useState(true)
   const [showDetalheFinanceiro, setShowDetalheFinanceiro] = useState(false)
   const [saldosComissao, setSaldosComissao] = useState<{ chave: string; nome: string; saldo: number }[]>([])
   const router = useRouter()
@@ -714,7 +725,20 @@ export default function DashboardPage() {
         {/* Alertas operacionais */}
         {alertas && hasAlertas && (
           <div className="space-y-2">
-            <p className="text-[11px] font-extrabold text-gray-400 uppercase tracking-widest">⚠ Alertas operacionais</p>
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setShowAlertas(v => !v)}
+                className="flex items-center gap-1.5 text-[11px] font-extrabold text-gray-500 hover:text-[#19202d] uppercase tracking-widest transition"
+              >
+                <span>⚠ Alertas operacionais</span>
+                <span className="text-gray-400 font-semibold normal-case tracking-normal">
+                  ({showAlertas ? 'ocultar ▴' : 'mostrar ▾'})
+                </span>
+              </button>
+            </div>
+            {showAlertas && (
+            <>
             {alertas.laudos_sem_agendamento > 0 && (
               <div className="bg-red-50 border border-red-200 border-l-4 border-l-red-600 rounded-xl px-5 py-3 flex items-start gap-3">
                 <span className="text-red-500 text-lg mt-0.5">⚠️</span>
@@ -767,21 +791,25 @@ export default function DashboardPage() {
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {estoqueBaixo.map(c => (
-                    <span key={`b${c.id}`} className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                    <span key={`b${c.id}`} className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-lg ${
                       c.disponivel < 0 ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-800'
                     }`}>
-                      {c.disponivel < 0 ? '🔴' : '🟠'} {c.nome}: {c.estoque} em estoque
-                      {c.reservado > 0 && ` · ${c.reservado} agendado${c.reservado > 1 ? 's' : ''}`}
-                      {c.disponivel < 0
-                        ? ` → faltam ${-c.disponivel}`
-                        : c.estoque_minimo > 0 ? ` (mín. ${c.estoque_minimo})` : ''}
+                      <span>{c.disponivel < 0 ? '🔴' : '🟠'}</span>
+                      <span>
+                        {c.nome}: {c.estoque} em estoque
+                        {c.reservado > 0 && ` · ${c.reservado} agendado${c.reservado > 1 ? 's' : ''}`}
+                        {c.disponivel < 0
+                          ? ` → faltam ${-c.disponivel}`
+                          : c.estoque_minimo > 0 ? ` (mín. ${c.estoque_minimo})` : ''}
+                      </span>
                     </span>
                   ))}
                   {estoqueValidade.map(c => (
-                    <span key={`v${c.id}`} className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                    <span key={`v${c.id}`} className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-lg ${
                       c.vencido ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'
                     }`}>
-                      ⏳ {c.nome}: {c.vencido ? 'vencido em' : 'vence'} {formatDate(c.validade)}
+                      <span>⏳</span>
+                      <span>{c.nome}: {c.vencido ? 'vencido em' : 'vence'} {formatDate(c.validade)}</span>
                     </span>
                   ))}
                 </div>
@@ -828,6 +856,8 @@ export default function DashboardPage() {
                   </div>
                 )}
               </div>
+            )}
+            </>
             )}
           </div>
         )}

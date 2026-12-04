@@ -55,7 +55,7 @@ vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: () => {
       const b: Record<string, unknown> = {}
-      for (const m of ['select', 'or', 'neq', 'gte', 'lte']) b[m] = () => b
+      for (const m of ['select', 'or', 'neq', 'not', 'in', 'gte', 'lte']) b[m] = () => b
       b.order = async () => ({ data: linhas, error: null })
       return b
     },

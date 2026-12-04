@@ -97,17 +97,18 @@ export async function verificarConflito(
 
   const { data: existentes, error } = await supabase
     .from('agendamentos')
-    .select('id, data_hora, duracao_minutos, encaixe')
+    .select('id, data_hora, duracao_minutos, encaixe, status')
     .gte('data_hora', `${diaStr}T00:00:00`)
     .lte('data_hora', `${diaStr}T23:59:59`)
-    .neq('status', 'cancelado')
+    .not('status', 'in', '("cancelado","faltou")')
 
   // Não pode tratar falha de consulta como "sem conflito" — isso permitiria
   // dois agendamentos no mesmo horário. Lança pra o handler da rota virar um
   // 500 explícito em vez de um agendamento criado silenciosamente sobreposto.
   if (error) throw new Error(`verificarConflito: falha ao consultar agendamentos — ${error.message}`)
 
-  const conflito = (existentes ?? []).find(ag => {
+  const conflito = (existentes ?? []).find((ag: { id: number; data_hora: string; duracao_minutos: number | null; encaixe: boolean | null; status?: string | null }) => {
+    if (ag.status === 'cancelado' || ag.status === 'faltou') return false
     if (ignorarEncaixe && ag.encaixe) return false
     const agIni = new Date(ag.data_hora)
     const agFim = new Date(agIni.getTime() + (ag.duracao_minutos ?? 30) * 60_000)
@@ -146,9 +147,16 @@ export async function upsertTutor(telNorm: string, nome?: string, cpf?: string):
   return created.id
 }
 
+export class CatalogoInvalidoError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'CatalogoInvalidoError'
+  }
+}
+
 export async function insertExames(agendamentoId: number, exames: ExameInput[]): Promise<void> {
   if (exames.length === 0) return
-  await supabase.from('agendamento_exames').insert(
+  const { error } = await supabase.from('agendamento_exames').insert(
     exames.map(e => ({
       agendamento_id:   agendamentoId,
       tipo_exame:       e.tipo_exame,
@@ -160,11 +168,12 @@ export async function insertExames(agendamentoId: number, exames: ExameInput[]):
       comissao_clinica: e.comissao_clinica ?? 0,
     })),
   )
+  if (error) throw new Error(`insertExames: falha ao gravar exames — ${error.message}`)
 }
 
 export async function insertBioquimica(agendamentoId: number, bio: BioquimicaInput[]): Promise<void> {
   if (bio.length === 0) return
-  await supabase.from('agendamento_bioquimica').insert(
+  const { error } = await supabase.from('agendamento_bioquimica').insert(
     bio.map(b => ({
       agendamento_id:      agendamentoId,
       bioquimica_exame_id: b.bioquimica_exame_id,
@@ -173,11 +182,12 @@ export async function insertBioquimica(agendamentoId: number, bio: BioquimicaInp
       comissao:            b.comissao ?? 0,
     })),
   )
+  if (error) throw new Error(`insertBioquimica: falha ao gravar sub-exames — ${error.message}`)
 }
 
 export async function insertTestesRapidos(agendamentoId: number, testes: TesteRapidoInput[]): Promise<void> {
   if (testes.length === 0) return
-  await supabase.from('agendamento_testes_rapidos').insert(
+  const { error } = await supabase.from('agendamento_testes_rapidos').insert(
     testes.map(t => ({
       agendamento_id:  agendamentoId,
       teste_rapido_id: t.teste_rapido_id,
@@ -186,11 +196,12 @@ export async function insertTestesRapidos(agendamentoId: number, testes: TesteRa
       comissao:        t.comissao ?? 0,
     })),
   )
+  if (error) throw new Error(`insertTestesRapidos: falha ao gravar testes rápidos — ${error.message}`)
 }
 
 export async function insertPcrs(agendamentoId: number, pcrs: PcrInput[]): Promise<void> {
   if (pcrs.length === 0) return
-  await supabase.from('agendamento_pcr').insert(
+  const { error } = await supabase.from('agendamento_pcr').insert(
     pcrs.map(p => ({
       agendamento_id: agendamentoId,
       pcr_id:         p.pcr_id,
@@ -199,52 +210,128 @@ export async function insertPcrs(agendamentoId: number, pcrs: PcrInput[]): Promi
       comissao:       p.comissao ?? 0,
     })),
   )
+  if (error) throw new Error(`insertPcrs: falha ao gravar PCRs — ${error.message}`)
+}
+
+interface SubCatalogoRow {
+  id:           number
+  preco_pix:    number | null
+  preco_cartao: number | null
+  comissao:     number | null
+  ativo?:       boolean | null
 }
 
 /**
- * Sobrescreve a `comissao` de cada sub-exame de bioquímica, teste rápido e
- * PCR com o valor do catálogo no banco. O catálogo público não devolve mais
- * essa coluna (ver /api/comissoes/bioquimica), então o cliente não teria como
- * mandar o número — e, mesmo que mande, é ignorado: quem define o repasse à
- * clínica é o banco. Id fora do catálogo → comissão 0.
+ * Resolve no banco os preços (`valor_pix`, `valor_cartao`) e a `comissao` de cada
+ * sub-exame de bioquímica, teste rápido e PCR, ignorando o que o cliente enviou.
+ * O catálogo público não devolve a comissão (ver /api/comissoes/bioquimica), e
+ * mesmo o preço que a tela manda é só informativo: quem define é o banco.
+ *
+ * - `gratuito = true`: exame gratuito não gera comissão de clínica (comissão 0),
+ *   mas o preço de catálogo continua sendo o do banco.
+ * - `validarExistencia = true` (rotas de criação): ID inválido/inexistente (ou
+ *   inativo, quando `exigirAtivo = true`) lança {@link CatalogoInvalidoError} → HTTP 400.
+ * - Sem `validarExistencia` (compatibilidade defensiva): ID fora do catálogo
+ *   fica com comissão 0 e preserva o `valor_pix`/`valor_cartao` recebidos.
  */
 export async function resolverComissoes(
   bio: BioquimicaInput[],
   testes: TesteRapidoInput[],
-  { gratuito = false, pcrs = [] }: { gratuito?: boolean; pcrs?: PcrInput[] } = {},
+  {
+    gratuito = false,
+    pcrs = [],
+    validarExistencia = false,
+    exigirAtivo = false,
+  }: { gratuito?: boolean; pcrs?: PcrInput[]; validarExistencia?: boolean; exigirAtivo?: boolean } = {},
 ): Promise<{ bio: BioquimicaInput[]; testes: TesteRapidoInput[]; pcrs: PcrInput[] }> {
-  // Exame gratuito não gera comissão de clínica.
-  if (gratuito) {
-    return {
-      bio:    bio.map(b => ({ ...b, comissao: 0 })),
-      testes: testes.map(t => ({ ...t, comissao: 0 })),
-      pcrs:   pcrs.map(p => ({ ...p, comissao: 0 })),
-    }
+  const bioIds   = Array.from(new Set(bio.map(b => Number(b.bioquimica_exame_id))))
+  const testeIds = Array.from(new Set(testes.map(t => Number(t.teste_rapido_id))))
+  const pcrIds   = Array.from(new Set(pcrs.map(p => Number(p.pcr_id))))
+
+  if (validarExistencia) {
+    const invalido = (ids: number[]) => ids.some(id => !Number.isInteger(id) || id <= 0)
+    if (invalido(bioIds))   throw new CatalogoInvalidoError('ID de exame de bioquímica inválido.')
+    if (invalido(testeIds)) throw new CatalogoInvalidoError('ID de teste rápido inválido.')
+    if (invalido(pcrIds))   throw new CatalogoInvalidoError('ID de PCR inválido.')
   }
+
+  const COLS = 'id, preco_pix, preco_cartao, comissao, ativo'
   const [bioRes, testeRes, pcrRes] = await Promise.all([
-    bio.length > 0
-      ? supabase.from('bioquimica_exames').select('id, comissao').in('id', bio.map(b => Number(b.bioquimica_exame_id)))
-      : null,
-    testes.length > 0
-      ? supabase.from('testes_rapidos').select('id, comissao').in('id', testes.map(t => Number(t.teste_rapido_id)))
-      : null,
-    pcrs.length > 0
-      ? supabase.from('exames_pcr').select('id, comissao').in('id', pcrs.map(p => Number(p.pcr_id)))
-      : null,
+    bioIds.length > 0   ? supabase.from('bioquimica_exames').select(COLS).in('id', bioIds)   : null,
+    testeIds.length > 0 ? supabase.from('testes_rapidos').select(COLS).in('id', testeIds)    : null,
+    pcrIds.length > 0   ? supabase.from('exames_pcr').select(COLS).in('id', pcrIds)          : null,
   ])
 
-  const paraMapa = (rows: { id: number; comissao: number | null }[] | null | undefined) =>
-    new Map<number, number>((rows ?? []).map(r => [Number(r.id), Number(r.comissao ?? 0)]))
+  if (bioRes?.error)   throw new Error(`resolverComissoes: falha ao consultar bioquimica_exames — ${bioRes.error.message}`)
+  if (testeRes?.error) throw new Error(`resolverComissoes: falha ao consultar testes_rapidos — ${testeRes.error.message}`)
+  if (pcrRes?.error)   throw new Error(`resolverComissoes: falha ao consultar exames_pcr — ${pcrRes.error.message}`)
 
-  const mapaBio   = paraMapa(bioRes?.data as { id: number; comissao: number | null }[] | null)
-  const mapaTeste = paraMapa(testeRes?.data as { id: number; comissao: number | null }[] | null)
-  const mapaPcr   = paraMapa(pcrRes?.data as { id: number; comissao: number | null }[] | null)
+  const paraMapa = (rows: SubCatalogoRow[] | null | undefined) =>
+    new Map<number, SubCatalogoRow>((rows ?? []).map(r => [Number(r.id), r]))
+
+  const mapaBio   = paraMapa(bioRes?.data as SubCatalogoRow[] | null)
+  const mapaTeste = paraMapa(testeRes?.data as SubCatalogoRow[] | null)
+  const mapaPcr   = paraMapa(pcrRes?.data as SubCatalogoRow[] | null)
+
+  /** Preço e comissão do catálogo para um item; null = fora do catálogo (modo defensivo). */
+  const resolver = (
+    mapa: Map<number, SubCatalogoRow>, id: number, rotulo: string,
+    enviado: { valor_pix?: number; valor_cartao?: number },
+  ): { valor_pix: number; valor_cartao: number; comissao: number } | null => {
+    const row = mapa.get(id)
+    if (!row) {
+      if (validarExistencia) throw new CatalogoInvalidoError(`${rotulo} #${id} não encontrado.`)
+      return null
+    }
+    if (exigirAtivo && row.ativo === false) throw new CatalogoInvalidoError(`${rotulo} #${id} está inativo.`)
+    const pix    = Number(row.preco_pix ?? enviado.valor_pix ?? 0)
+    const cartao = Number(row.preco_cartao ?? row.preco_pix ?? enviado.valor_cartao ?? pix)
+    return { valor_pix: pix, valor_cartao: cartao, comissao: gratuito ? 0 : Number(row.comissao ?? 0) }
+  }
 
   return {
-    bio:    bio.map(b => ({ ...b, comissao: mapaBio.get(Number(b.bioquimica_exame_id)) ?? 0 })),
-    testes: testes.map(t => ({ ...t, comissao: mapaTeste.get(Number(t.teste_rapido_id)) ?? 0 })),
-    pcrs:   pcrs.map(p => ({ ...p, comissao: mapaPcr.get(Number(p.pcr_id)) ?? 0 })),
+    bio: bio.map(b => {
+      const id = Number(b.bioquimica_exame_id)
+      const r  = resolver(mapaBio, id, 'Exame de bioquímica', b)
+      return r ? { bioquimica_exame_id: id, ...r } : { ...b, comissao: 0 }
+    }),
+    testes: testes.map(t => {
+      const id = Number(t.teste_rapido_id)
+      const r  = resolver(mapaTeste, id, 'Teste rápido', t)
+      return r ? { teste_rapido_id: id, ...r } : { ...t, comissao: 0 }
+    }),
+    pcrs: pcrs.map(p => {
+      const id = Number(p.pcr_id)
+      const r  = resolver(mapaPcr, id, 'PCR', p)
+      return r ? { pcr_id: id, ...r } : { ...p, comissao: 0 }
+    }),
   }
+}
+
+/**
+ * Sobrescreve `duracao_minutos` de cada exame com o valor oficial de `comissoes_exame`
+ * (default 30 min quando não cadastrado), impedindo que o cliente envie duração 0/1 min
+ * para burlar `verificarConflito` ou o cálculo de fim do horário comercial.
+ */
+export async function resolverDuracoesExames(exames: ExameInput[]): Promise<ExameInput[]> {
+  if (exames.length === 0) return []
+  const tipos = Array.from(new Set(exames.map(e => e.tipo_exame)))
+  const { data, error } = await supabase
+    .from('comissoes_exame')
+    .select('tipo_exame, duracao_minutos')
+    .in('tipo_exame', tipos)
+  if (error) throw new Error(`resolverDuracoesExames: falha ao consultar comissoes_exame — ${error.message}`)
+
+  const mapa = new Map<string, number>()
+  for (const r of (data ?? []) as { tipo_exame: string; duracao_minutos?: number | null }[]) {
+    if (r.duracao_minutos != null && Number(r.duracao_minutos) > 0) {
+      mapa.set(r.tipo_exame, Number(r.duracao_minutos))
+    }
+  }
+  return exames.map(e => ({
+    ...e,
+    duracao_minutos: mapa.get(e.tipo_exame) ?? 30,
+  }))
 }
 
 // ─── Pricing como fonte de verdade no backend (Fase 2) ──────────────────────────
@@ -396,25 +483,28 @@ export async function precificarExames(
  * Retorna o total calculado.
  */
 export async function recalcularTotal(agendamentoId: number): Promise<number> {
-  const { data: ag } = await supabase
+  const { data: ag, error: errAg } = await supabase
     .from('agendamentos')
     .select('forma_pagamento')
     .eq('id', agendamentoId)
     .single()
+  if (errAg) throw new Error(`recalcularTotal: falha ao ler agendamento ${agendamentoId} — ${errAg.message}`)
 
   let total = 0
   if ((ag?.forma_pagamento ?? '').toLowerCase() !== 'gratuito') {
-    const { data: exames } = await supabase
+    const { data: exames, error: errEx } = await supabase
       .from('agendamento_exames')
       .select('valor')
       .eq('agendamento_id', agendamentoId)
+    if (errEx) throw new Error(`recalcularTotal: falha ao ler exames — ${errEx.message}`)
     total = (exames ?? []).reduce((s, e) => s + Number(e.valor ?? 0), 0)
   }
 
-  await supabase
+  const { error: errUpd } = await supabase
     .from('agendamentos')
     .update({ valor: total > 0 ? total : null })
     .eq('id', agendamentoId)
+  if (errUpd) throw new Error(`recalcularTotal: falha ao atualizar total — ${errUpd.message}`)
 
   return total
 }
@@ -423,8 +513,8 @@ export async function recalcularTotal(agendamentoId: number): Promise<number> {
  * Recalcula pela tabela o valor de TODOS os exames de um agendamento já gravado,
  * com o estado atual dele (data, encaixe, forma, responsável), e fecha o total.
  * Usado na edição pela equipe: o valor que a tela manda é ignorado; só o
- * desconto por exame (já gravado) é respeitado. Bioquímica/Teste Rápido usam os
- * itens gravados no agendamento.
+ * desconto por exame (já gravado) é respeitado. Bioquímica/Teste Rápido/PCR usam
+ * os itens gravados no agendamento.
  *
  * Revisão fica de fora: o preço dela vem da revisao_config, não da tabela de
  * exames — recalcular cobraria o exame cheio. Devolve null nesse caso e quando
@@ -439,7 +529,7 @@ export async function reprecificarAgendamento(agendamentoId: number): Promise<nu
   if (error || !ag) throw new Error(`reprecificarAgendamento: agendamento ${agendamentoId} não encontrado`)
   if (ag.is_revisao) return null
 
-  const [{ data: exames }, { data: bio }, { data: testes }] = await Promise.all([
+  const [exRes, bioRes, testesRes, pcrRes] = await Promise.all([
     supabase.from('agendamento_exames')
       .select('id, tipo_exame, duracao_minutos, valor, desconto, descricao')
       .eq('agendamento_id', agendamentoId)
@@ -450,27 +540,37 @@ export async function reprecificarAgendamento(agendamentoId: number): Promise<nu
     supabase.from('agendamento_testes_rapidos')
       .select('teste_rapido_id, valor_pix, valor_cartao, comissao')
       .eq('agendamento_id', agendamentoId),
+    // Sem os PCRs gravados, o exame "PCR" seria repreçado a R$ 0 na edição.
+    supabase.from('agendamento_pcr')
+      .select('pcr_id, valor_pix, valor_cartao, comissao')
+      .eq('agendamento_id', agendamentoId),
   ])
+  if (exRes.error)     throw new Error(`reprecificarAgendamento: falha ao ler exames — ${exRes.error.message}`)
+  if (bioRes.error)    throw new Error(`reprecificarAgendamento: falha ao ler bioquímica — ${bioRes.error.message}`)
+  if (testesRes.error) throw new Error(`reprecificarAgendamento: falha ao ler testes rápidos — ${testesRes.error.message}`)
+  if (pcrRes.error)    throw new Error(`reprecificarAgendamento: falha ao ler PCRs — ${pcrRes.error.message}`)
 
   // Agendamento antigo sem linhas de exame: o valor está só em agendamentos.valor
   // e recalcular a partir de nada zeraria o total. Não mexe.
-  const linhas = (exames ?? []) as (ExameInput & { id: number })[]
+  const linhas = (exRes.data ?? []) as (ExameInput & { id: number })[]
   if (linhas.length === 0) return null
 
   const forma = String(ag.forma_pagamento ?? '').toLowerCase()
   const precificados = await precificarExames(linhas, {
     forma:            formaEfetiva(ag.pagamento_responsavel, forma),
     gratuito:         forma === 'gratuito',
-    bio:              (bio ?? []) as BioquimicaInput[],
-    testesRapidos:    (testes ?? []) as TesteRapidoInput[],
+    bio:              (bioRes.data ?? []) as BioquimicaInput[],
+    testesRapidos:    (testesRes.data ?? []) as TesteRapidoInput[],
+    pcrs:             (pcrRes.data ?? []) as PcrInput[],
     dataHora:         String(ag.data_hora),
     encaixe:          !!ag.encaixe,
     pagamentoClinica: ag.pagamento_responsavel === 'clinica',
   })
   for (let i = 0; i < linhas.length; i++) {
-    await supabase.from('agendamento_exames')
+    const { error: errUpd } = await supabase.from('agendamento_exames')
       .update({ valor: precificados[i].valor, desconto: precificados[i].desconto, horario_especial: precificados[i].horario_especial })
       .eq('id', linhas[i].id)
+    if (errUpd) throw new Error(`reprecificarAgendamento: falha ao atualizar exame ${linhas[i].id} — ${errUpd.message}`)
   }
 
   return recalcularTotal(agendamentoId)
@@ -554,4 +654,16 @@ export async function reconciliarLinkPagamento(
       await limpar()
     }
   }
+}
+
+/**
+ * Compara dois timestamps naive de agendamento até o minuto (`YYYY-MM-DDTHH:MM`),
+ * ignorando variações de segundos (`:00` vs ausente) para saber se houve remarcação real.
+ */
+export function mesmaDataHoraAgendamento(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean {
+  const norm = (s: string | null | undefined) => String(s ?? '').trim().slice(0, 16)
+  return norm(a) === norm(b)
 }

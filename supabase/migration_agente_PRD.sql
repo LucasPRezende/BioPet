@@ -40,3 +40,9 @@ ALTER TABLE configuracoes_agente ADD COLUMN IF NOT EXISTS faq TEXT;
 -- 4) Exames que a BioPet faz mas a IA NÃO pode agendar (ex.: bioquímica)
 ALTER TABLE configuracoes_agente
   ADD COLUMN IF NOT EXISTS exames_nao_agendaveis JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+-- 5) RLS: essas tabelas são acessadas SÓ pelo servidor (service role, que ignora
+--    RLS). Ligar RLS sem policies bloqueia acesso anon/público e silencia o
+--    Security Advisor. Idempotente (habilitar de novo é no-op).
+ALTER TABLE conversas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE agente_mensagens_enviadas ENABLE ROW LEVEL SECURITY;

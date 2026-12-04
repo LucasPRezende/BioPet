@@ -1,6 +1,6 @@
 import 'server-only'
 import { PDFDocument, PDFName, PDFRawStream } from 'pdf-lib'
-import { launchBrowser } from './chromium'
+import { launchBrowser, configureSafePdfPage } from './chromium'
 
 // Curva de amplificação do relatório do equipamento (Bioguard), para o laudo.
 //
@@ -36,6 +36,7 @@ export async function recortarCurva(img: { dados: Buffer; mime: string }, largur
   const browser = await launchBrowser()
   try {
     const page = await browser.newPage()
+    await configureSafePdfPage(page)
     await page.setContent('<canvas id="c"></canvas>')
     return await page.evaluate(async (src: string, r: typeof RECORTE, largura: number) => {
       const im = new Image()

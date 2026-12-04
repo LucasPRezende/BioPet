@@ -4,7 +4,7 @@ import { ehAgrupador, num } from '@/lib/comissao-exame'
 import { carregarComissoes } from '@/lib/comissao-exame-db'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import { sendWhatsAppText } from '@/lib/evolution'
-import { recalcularTotal, reprecificarAgendamento, reconciliarLinkPagamento, type EstadoPagamento } from '@/lib/agendamento-helpers'
+import { recalcularTotal, reprecificarAgendamento, reconciliarLinkPagamento, mesmaDataHoraAgendamento, type EstadoPagamento } from '@/lib/agendamento-helpers'
 import { normalizeTelefone } from '@/lib/telefone'
 
 const DIAS_PT = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado']
@@ -37,6 +37,29 @@ export async function GET(
     .single()
 
   if (error || !data) return NextResponse.json({ error: 'Não encontrado.' }, { status: 404 })
+
+  // Isolamento para operador comum (mesma regra de GET /api/agendamentos):
+  // só pode ler agendamentos criados por ele ou dos tipos de exame liberados em `permissoes.laudos_exames`.
+  if (session.role !== 'admin' && Number(data.system_user_id) !== Number(session.userId)) {
+    const { data: userRow } = await supabase
+      .from('system_users')
+      .select('permissoes')
+      .eq('id', session.userId)
+      .maybeSingle()
+
+    const laudosExames = ((userRow?.permissoes as { laudos_exames?: string[] } | null)?.laudos_exames ?? [])
+      .filter(Boolean)
+
+    const agExames = (data.agendamento_exames as { tipo_exame: string }[] | null) ?? []
+    const temExamePermitido = laudosExames.length > 0 && (
+      agExames.some(e => laudosExames.includes(e.tipo_exame)) ||
+      laudosExames.some(t => String(data.tipo_exame ?? '').toLowerCase().includes(t.toLowerCase()))
+    )
+
+    if (!temExamePermitido) {
+      return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 })
+    }
+  }
 
   return NextResponse.json(data)
 }
@@ -82,11 +105,11 @@ export async function PATCH(
   if (laudo_dispensado     !== undefined) update.laudo_dispensado     = laudo_dispensado
   if (comissao_clinica_id  !== undefined) update.comissao_clinica_id  = comissao_clinica_id ? Number(comissao_clinica_id) : null
 
-  // Estado de pagamento ANTES da edição — usado para reconciliar o link de pagamento
-  // depois que tudo (forma, valor via recalcularTotal, entrega, responsável) for aplicado.
+  // Estado ANTES da edição — usado tanto para reconciliar o link de pagamento quanto
+  // para só disparar WhatsApp de remarcação se `data_hora` realmente mudou.
   const { data: antesPag } = await supabase
     .from('agendamentos')
-    .select('forma_pagamento, entrega_pagamento, pagamento_responsavel, valor, status_pagamento, mp_preference_id, mp_init_point, pix_token')
+    .select('data_hora, forma_pagamento, entrega_pagamento, pagamento_responsavel, valor, status_pagamento, mp_preference_id, mp_init_point, pix_token')
     .eq('id', Number(params.id))
     .single()
 
@@ -196,8 +219,11 @@ export async function PATCH(
     if (mudouPagamento) await reconciliarLinkPagamento(Number(params.id), a, d)
   }
 
-  // Notifica tutor quando data/hora foi alterada — a menos que o admin peça para salvar em silêncio
-  if (data_hora !== undefined && notificar !== false) {
+  // Notifica tutor SOMENTE quando data/hora realmente mudou — a menos que o admin peça silêncio
+  const dataHoraMudou =
+    data_hora !== undefined &&
+    !mesmaDataHoraAgendamento((antesPag as { data_hora?: string | null } | null)?.data_hora, data_hora)
+  if (dataHoraMudou && notificar !== false) {
     const { data: ag } = await supabase
       .from('agendamentos')
       .select('tipo_exame, data_hora, valor, tutores(nome, telefone), pets(nome)')

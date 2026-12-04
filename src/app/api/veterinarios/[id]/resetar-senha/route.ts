@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { v4 as uuidv4 } from 'uuid'
 import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
+import { invalidarConta } from '@/lib/session-cache'
 import { sendVetInvite } from '@/lib/evolution'
 
 export async function POST(
@@ -27,10 +28,18 @@ export async function POST(
 
   const novo_token = uuidv4()
 
-  await supabase
+  const { error: updateErr } = await supabase
     .from('veterinarios')
-    .update({ token_convite: novo_token, convite_aceito: false, senha_hash: null })
+    .update({
+      token_convite:  novo_token,
+      convite_aceito: false,
+      senha_hash:     null,
+      atualizado_em:  new Date().toISOString(),
+    })
     .eq('id', vetId)
+  if (updateErr) return NextResponse.json({ error: updateErr.message }, { status: 500 })
+
+  invalidarConta('veterinarios', vetId)
 
   let whatsappEnviado = false
   if (vet.whatsapp) {

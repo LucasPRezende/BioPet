@@ -13,13 +13,13 @@ const atual = {
 
 vi.mock('@/lib/agent-auth', () => ({ verifyAgentKey: () => true }))
 vi.mock('@/lib/agendamento-helpers', () => ({
-  precificarExames: async () => [], recalcularTotal: async () => 180, reconciliarLinkPagamento: async () => {},
+  reprecificarAgendamento: async () => 180, reconciliarLinkPagamento: async () => {},
 }))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: (t: string) => {
       const b: Record<string, unknown> = {}
-      for (const m of ['select', 'eq', 'neq', 'gte', 'lte']) b[m] = () => b
+      for (const m of ['select', 'eq', 'neq', 'in', 'gte', 'lte']) b[m] = () => b
       b.single = async () => ({ data: t === 'agendamentos' ? atual : null, error: null })
       b.maybeSingle = async () => ({ data: t === 'veterinarios' ? { id: 25 } : null, error: null })
       b.update = () => ({ eq: async () => ({ error: null }) })

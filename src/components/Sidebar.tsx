@@ -118,6 +118,7 @@ export default function Sidebar({ isOpen, onClose }: Props) {
   }, [])
 
   useEffect(() => {
+    if (user?.role !== 'admin') return
     let active = true
     function loadUnread() {
       fetch('/api/admin/notificacoes')
@@ -128,7 +129,7 @@ export default function Sidebar({ isOpen, onClose }: Props) {
     loadUnread()
     const interval = setInterval(loadUnread, 20_000)
     return () => { active = false; clearInterval(interval) }
-  }, [pathname])
+  }, [pathname, user?.role])
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' })
@@ -149,7 +150,7 @@ export default function Sidebar({ isOpen, onClose }: Props) {
         href={item.href}
         onClick={onClose}
         className={[
-          'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150',
+          'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150',
           active
             ? 'bg-white/15 text-white border-l-2 border-[#c4a35a] pl-[10px]'
             : 'text-white/65 hover:bg-white/10 hover:text-white',
@@ -193,9 +194,9 @@ export default function Sidebar({ isOpen, onClose }: Props) {
         <Link
           href={isAdmin ? '/admin/dashboard' : '/admin/laudos'}
           onClick={onClose}
-          className="flex items-center gap-3 px-4 py-4 border-b border-white/10 hover:bg-white/5 transition shrink-0"
+          className="flex items-center gap-3 px-4 py-3 border-b border-white/10 hover:bg-white/5 transition shrink-0"
         >
-          <div className="relative w-10 h-10 shrink-0">
+          <div className="relative w-9 h-9 shrink-0">
             <Image src="/logo.png" alt="BioPet" fill className="object-contain" />
           </div>
           <div>
@@ -208,8 +209,8 @@ export default function Sidebar({ isOpen, onClose }: Props) {
 
         {/* User info */}
         {user && (
-          <div className="px-3 pt-3 pb-1 shrink-0">
-            <div className="bg-white/8 rounded-lg px-3 py-2.5 border border-white/10">
+          <div className="px-3 pt-2.5 pb-1 shrink-0">
+            <div className="bg-white/8 rounded-lg px-3 py-2 border border-white/10">
               <p className="text-white text-sm font-semibold truncate leading-tight">{user.nome}</p>
               <p className="text-[#c4a35a] text-[11px] mt-0.5">
                 {user.role === 'admin' ? 'Administrador' : user.role === 'vet' ? 'Veterinário' : 'Usuário'}
@@ -219,15 +220,15 @@ export default function Sidebar({ isOpen, onClose }: Props) {
         )}
 
         {/* Nav */}
-        <nav className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/20 hover:[&::-webkit-scrollbar-thumb]:bg-[#c4a35a]/60 [scrollbar-width:thin] [scrollbar-color:rgba(196,163,90,0.3)_transparent]">
+        <nav className="flex-1 overflow-y-auto py-1.5 px-2 space-y-0.5 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/20 hover:[&::-webkit-scrollbar-thumb]:bg-[#c4a35a]/60 [scrollbar-width:thin] [scrollbar-color:rgba(196,163,90,0.3)_transparent]">
           {NAV.map(group => {
             if (group.adminOnly && !isAdmin) return null
             const items = group.items.filter(i => ehSubmenu(i) || !i.adminOnly || isAdmin)
             if (!items.length) return null
 
             return (
-              <div key={group.title} className="mb-2">
-                <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest px-3 py-2">
+              <div key={group.title} className="mb-1">
+                <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest px-3 py-1.5">
                   {group.title}
                 </p>
                 {items.map(item => {
@@ -243,7 +244,7 @@ export default function Sidebar({ isOpen, onClose }: Props) {
                           onClick={() => alternar(item.chave, aberto)}
                           aria-expanded={aberto}
                           className={[
-                            'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 text-left',
+                            'w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150 text-left',
                             dentro && !aberto ? 'bg-white/15 text-white' : 'text-white/65 hover:bg-white/10 hover:text-white',
                           ].join(' ')}
                         >
@@ -271,17 +272,17 @@ export default function Sidebar({ isOpen, onClose }: Props) {
           <Link
             href="/admin/novo"
             onClick={onClose}
-            className="flex items-center justify-center gap-2 w-full bg-[#c4a35a] hover:bg-[#a88a47] text-white font-bold py-2.5 rounded-lg text-sm transition"
+            className="flex items-center justify-center gap-2 w-full bg-[#c4a35a] hover:bg-[#a88a47] text-white font-bold py-2 rounded-lg text-sm transition"
           >
             + Novo Laudo
           </Link>
         </div>
 
         {/* Logout */}
-        <div className="px-3 py-3 border-t border-white/10 shrink-0">
+        <div className="px-3 py-2.5 border-t border-white/10 shrink-0">
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/50 hover:text-white hover:bg-white/10 text-sm transition text-left"
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-white/50 hover:text-white hover:bg-white/10 text-sm transition text-left"
           >
             <span className="text-base">→</span>
             <span>Sair</span>

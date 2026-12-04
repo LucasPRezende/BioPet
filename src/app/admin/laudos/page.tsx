@@ -161,8 +161,8 @@ export default function LaudosPage() {
   }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto">
+      <div className="flex items-center justify-between mb-5 sm:mb-6">
         <h1 className="text-xl font-bold text-[#19202d]">
           {isAdmin ? 'Todos os Laudos' : 'Meus Laudos'}
           {!loading && <span className="ml-2 text-sm font-normal text-gray-400">({laudos.length})</span>}
@@ -177,12 +177,12 @@ export default function LaudosPage() {
             placeholder="Buscar por pet, tutor ou telefone..."
             value={busca}
             onChange={e => setBusca(e.target.value)}
-            className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8a6e36] sm:col-span-1"
+            className="w-full min-w-0 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8a6e36] sm:col-span-1"
           />
           <select
             value={tipo}
             onChange={e => setTipo(e.target.value)}
-            className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8a6e36] text-gray-600"
+            className="w-full min-w-0 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8a6e36] text-gray-600"
           >
             <option value="">Todos os tipos</option>
             <option value="gerado">Gerado</option>
@@ -192,7 +192,7 @@ export default function LaudosPage() {
             <select
               value={vetId}
               onChange={e => setVetId(e.target.value)}
-              className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8a6e36] text-gray-600"
+              className="w-full min-w-0 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8a6e36] text-gray-600"
             >
               <option value="">Todos os veterinários</option>
               {vets.map(v => <option key={v.id} value={v.id}>{v.nome}</option>)}
@@ -200,13 +200,17 @@ export default function LaudosPage() {
           )}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="flex items-center gap-2 sm:col-span-2">
-            <label className="text-xs text-gray-400 whitespace-nowrap">De</label>
-            <input type="date" value={dataIni} onChange={e => setDataIni(e.target.value)}
-              className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8a6e36]" />
-            <label className="text-xs text-gray-400 whitespace-nowrap">até</label>
-            <input type="date" value={dataFim} onChange={e => setDataFim(e.target.value)}
-              className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8a6e36]" />
+          <div className="grid grid-cols-2 gap-2 sm:col-span-2">
+            <div className="min-w-0 flex items-center gap-1.5">
+              <label className="text-xs text-gray-400 shrink-0">De</label>
+              <input type="date" value={dataIni} onChange={e => setDataIni(e.target.value)}
+                className="w-full min-w-0 border border-gray-200 rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8a6e36]" />
+            </div>
+            <div className="min-w-0 flex items-center gap-1.5">
+              <label className="text-xs text-gray-400 shrink-0">até</label>
+              <input type="date" value={dataFim} onChange={e => setDataFim(e.target.value)}
+                className="w-full min-w-0 border border-gray-200 rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8a6e36]" />
+            </div>
           </div>
           <div className="flex gap-2">
             <button type="submit"
@@ -233,7 +237,84 @@ export default function LaudosPage() {
       ) : (
         <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
           <div className="h-1 bg-gold-stripe" />
-          <div className="overflow-x-auto">
+
+          {/* Cards Mobile (sem scroll horizontal) */}
+          <div className="md:hidden divide-y divide-gray-100">
+            {laudos.map(laudo => (
+              <div key={laudo.id} className="p-4 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <a href={laudo.pet_id ? `/admin/pets/${laudo.pet_id}` : '#'}
+                        className="font-bold text-[#19202d] hover:text-[#8a6e36] hover:underline truncate">
+                        {laudo.nome_pet}
+                      </a>
+                      {laudo.tipo === 'gerado' && (
+                        <span className="text-[10px] bg-amber-50 text-[#8a6e36] border border-[#8a6e36]/20 px-1.5 py-0.5 rounded">
+                          Gerado
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-500 mt-0.5 truncate">
+                      {laudo.tutor} · {laudo.telefone}
+                    </p>
+                  </div>
+                  <span className="text-xs text-gray-400 shrink-0">{fmt(laudo.criado_em)}</span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-gray-500 flex-wrap">
+                  {laudo.tipo_exame && (
+                    <span className="bg-gray-100 text-[#19202d] font-medium px-2 py-0.5 rounded">
+                      {laudo.tipo_exame}
+                    </span>
+                  )}
+                  {laudo.veterinarios?.nome && <span>🩺 {laudo.veterinarios.nome}</span>}
+                  {isAdmin && laudo.system_users?.nome && <span>· por {laudo.system_users.nome.split(' ')[0]}</span>}
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                  <a href={`/laudo/${laudo.token}`} target="_blank" rel="noreferrer"
+                    className="text-xs px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+                    Ver
+                  </a>
+                  <a href={`/api/pdf/${laudo.token}?download=1`}
+                    className="text-xs px-2.5 py-1.5 rounded-lg bg-[#19202d] text-white hover:bg-[#232d3f] transition">
+                    ⬇ PDF
+                  </a>
+                  <button onClick={() => copyLink(laudo)}
+                    className={`text-xs px-2.5 py-1.5 rounded-lg font-medium transition border ${
+                      copied === laudo.id
+                        ? 'bg-green-50 text-green-700 border-green-200'
+                        : 'bg-amber-50 text-[#8a6e36] border-[#8a6e36]/20 hover:bg-amber-100'
+                    }`}>
+                    {copied === laudo.id ? '✓ Link' : '🔗 Link'}
+                  </button>
+                  <button onClick={() => setWaModal(laudo)}
+                    disabled={waStatus[laudo.id] === 'sending' || waStatus[laudo.id] === 'sent'}
+                    className={`text-xs px-2.5 py-1.5 rounded-lg font-medium transition ${
+                      waStatus[laudo.id] === 'sent'    ? 'bg-green-100 text-green-700 cursor-default'
+                      : waStatus[laudo.id] === 'error'   ? 'bg-red-50 text-red-600 border border-red-200'
+                      : waStatus[laudo.id] === 'sending' ? 'bg-green-400 text-white cursor-wait'
+                      : 'bg-green-500 hover:bg-green-600 text-white'
+                    }`}>
+                    {waStatus[laudo.id] === 'sending' ? '...' : waStatus[laudo.id] === 'sent' ? '✓ WA' : waStatus[laudo.id] === 'error' ? '! WA' : 'WA'}
+                  </button>
+                  {isAdmin && laudo.agendamento_id === null && !laudo.agendamento_dispensado && !dispensados.has(laudo.id) && (
+                    <>
+                      <button onClick={() => abrirVincular(laudo)}
+                        className="text-xs px-2.5 py-1.5 rounded-lg font-medium bg-blue-50 text-blue-600 border border-blue-200">
+                        Vincular
+                      </button>
+                      <button onClick={() => dispensarLaudo(laudo)} disabled={dispensando === laudo.id}
+                        className="text-xs px-2.5 py-1.5 rounded-lg font-medium bg-orange-50 text-orange-600 border border-orange-200 disabled:opacity-50">
+                        {dispensando === laudo.id ? '...' : 'Dispensar'}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-50 border-b">
                 <tr>

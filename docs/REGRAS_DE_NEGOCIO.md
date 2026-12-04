@@ -18,11 +18,13 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 |---|-------|------|-------|
 | 1.1 | Existem 4 portas de entrada: **usuário do sistema** (admin ou user), **clínica parceira**, **veterinário** e o **agente de IA** (chave `AGENT_API_KEY`). | `system-auth`, `clinica-auth`, `vet-auth`, `agent-auth` | ✅ |
 | 1.2 | O perfil (admin/user) é lido do **banco** a cada requisição, não do cookie. Usuário desativado perde o acesso na hora. | `system-auth.ts` | ✅ |
-| 1.3 | Só **admin**: confirmar/recusar agendamento, marcar falta, confirmar pagamento manual, editar agendamento, registrar repasse e comissão de clínica, pagamentos de comissão, extrações, configurar exames permitidos da clínica, dispensar/vincular laudo, registrar óbito do pet (ou o agente). | rotas `admin/*` | parcial ✅ |
-| 1.4 | Usuário comum (não admin) só vê **os próprios laudos** e **as próprias revisões**. | `laudos/route.ts`, `revisoes/route.ts` | ⬜ |
-| 1.5 | Clínica só vê e cria agendamentos **dela** e só dos **exames liberados** para ela (`clinica_exames_permitidos`). | `clinica/agendamentos` | ⬜ |
+| 1.3 | Só **admin**: confirmar/recusar agendamento, marcar falta, confirmar pagamento manual, editar agendamento, emitir recibo financeiro, estatísticas globais de pagamento, atualizar faixas etárias de referência, registrar repasse e comissão de clínica, pagamentos de comissão, extrações, configurar exames permitidos da clínica, dispensar/vincular laudo, registrar óbito do pet (ou o agente). | rotas `admin/*`, `pagamentos/stats`, `agendamentos/[id]/recibo`, `bioquimica/faixas-etarias` | ✅ |
+| 1.4 | Usuário comum (não admin) só vê e envia por WhatsApp **os próprios laudos**, só consulta agendamentos próprios ou dos exames liberados em `permissoes.laudos_exames`, e só vê **as próprias revisões**. | `laudos/route.ts`, `laudos/[id]/whatsapp`, `agendamentos/[id]`, `revisoes/route.ts` | 🆕 |
+| 1.5 | Clínica só vê e cria agendamentos **dela**, só dos **exames liberados** (`clinica_exames_permitidos`), só com **veterinários vinculados a ela** e sem desconto. | `clinica/agendamentos` | 🆕 |
 | 1.6 | O catálogo de testes rápidos/bioquímica mostra a **comissão** só para admin; a clínica vê o **repasse** (preço PIX − comissão); o público não vê nenhum dos dois. | `comissoes/testes-rapidos` | ⬜ |
 | 1.7 | A chave antiga do agente (`biopet_agent_2026`) é recusada pelo código. | `agent-auth.ts` | ✅ |
+| 1.8 | A revisão de laudo por IA usa apenas o endpoint oficial da Anthropic (rejeitando `endpoint` customizado do cliente para impedir SSRF/vazamento da chave global), e a listagem `/api/admin/ai-models` é exclusiva de **admin**. | `admin/ai-review`, `admin/ai-models` | 🆕 |
+| 1.9 | Ao concluir o primeiro acesso de veterinário ou clínica parceira, `token_convite` é limpo (`null`) para impedir reutilização do link; resetar senha de veterinário invalida o cache de sessão na hora. | `vet/cadastro`, `clinica/cadastro`, `veterinarios/[id]/resetar-senha` | 🆕 |
 
 ## Etapa 2 — Tutor, pet e telefone
 
@@ -58,15 +60,15 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 4.1 | **O backend recalcula todo preço** a partir de `comissoes_exame`; valor e flag de horário especial enviados pelo cliente são ignorados. | `precificarExames` | 🆕 |
 | 4.2 | Exame que não varia por horário: preço comercial (PIX ou cartão). Cartão sem preço cai para o PIX. | `precoExame` | 🆕 |
 | 4.3 | Exame que varia por horário, em horário especial: preço especial; sem preço especial cai para o comercial. | `precoExame` | 🆕 |
-| 4.4 | Bioquímica e Teste Rápido = soma dos itens escolhidos (preço fixo, não varia por horário). | `precoBioquimica` | 🆕 |
+| 4.4 | Bioquímica, Teste Rápido e PCR = soma dos itens escolhidos lidos do catálogo no banco (`preco_pix`/`preco_cartao` de `bioquimica_exames`, `testes_rapidos` e `exames_pcr`; o que vier do cliente é ignorado e ao menos 1 item é obrigatório, exceto em gratuito pelo admin). | `precoBioquimica`, `resolverComissoes` | 🆕 |
 | 4.5 | Pagamento pela **clínica** é sempre preço **PIX**, sem desconto, e a BioPet recebe **preço − comissão da clínica** nos itens de bioquímica/teste rápido. | `formaEfetiva`, `precificarExames` | 🆕 |
-| 4.6 | A comissão de cada item de bioquímica/teste rápido vem do catálogo no banco; o que vier na requisição é ignorado. Item fora do catálogo → comissão 0. | `resolverComissoes` | ⬜ |
-| 4.7 | **Desconto só admin**, por exame, limitado entre 0 e o valor do exame. Total nunca fica negativo. | `admin/agendar`, `descontoEfetivo` | 🆕 |
+| 4.6 | Preço e comissão de cada item de bioquímica/teste rápido/PCR vêm exclusivamente do catálogo no banco; IDs inexistentes são recusados na criação (pela clínica, inativos também). Gratuito grava o preço do catálogo com comissão 0. | `resolverComissoes` | 🆕 |
+| 4.7 | **Desconto só admin** (clínica e usuário comum recebem 403; desconto negativo dá 400), limitado entre 0 e o valor do exame. Total nunca fica negativo. | `admin/agendar`, `clinica/agendamentos`, `descontoEfetivo` | 🆕 |
 | 4.8 | **Gratuidade só admin**: valor 0 sem consultar a tabela. Validado no backend: usuário comum e clínica recebem 403; o agente vai para atendente. A revisão sem custo continua saindo gratuita pela `revisao_config`. | `gratuidade.ts` | 🆕 |
 | 4.9 | `agendamentos.valor` é sempre a soma dos `agendamento_exames.valor`; gratuito = 0; zero é gravado como `null`. | `recalcularTotal` | 🆕 |
 | 4.10 | Tipo de exame sem cadastro de preço usa o valor enviado (defensivo). | `precificarExames` | 🆕 |
-| 4.11 | Na **edição** pela equipe, mudar exames, data, forma ou responsável recalcula todos os exames pela tabela; só o desconto da tela vale. Revisão e agendamento antigo sem linhas de exame ficam como estão. | `reprecificarAgendamento` | 🆕 |
-| 4.12 | A **duração** dos exames agendados pela IA vem só da tabela (padrão 30 min). Se a IA errar o tempo, o horário especial e o conflito continuam certos. | `agente/agendar` | 🆕 |
+| 4.11 | Na **edição** pela equipe (e no remarcar da IA), mudar exames, data, forma ou responsável recalcula todos os exames pela tabela, inclusive os PCRs gravados (antes o PCR era recalculado a R$ 0); só o desconto da tela vale. Revisão e agendamento antigo sem linhas de exame ficam como estão. | `reprecificarAgendamento` | 🆕 |
+| 4.12 | A **duração** dos exames agendados pela equipe, clínica ou IA vem sempre de `comissoes_exame` (padrão 30 min), ignorando o valor enviado pelo cliente. | `resolverDuracoesExames`, `agente/agendar` | 🆕 |
 
 **Resolvidos em 20/10/2026:** 4.A (gratuito bloqueado no backend → 4.8), 4.B (edição recalcula pela tabela → 4.11), 4.C (duração da IA ignorada → 4.12).
 
@@ -76,11 +78,11 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 |---|-------|------|-------|
 | 5.1 | Status possíveis: `pendente`, `agendado`, `em atendimento`, `concluído`, `cancelado`, `faltou`. | `agendamentos/[id]` | ⬜ |
 | 5.2 | Criado pela **equipe** → já nasce `agendado` (origem `manual`). Criado pela **clínica** → `pendente` (origem `clinica`) e avisa os admins. Criado pela **IA** → origem `agente`. | rotas de criação | ⬜ |
-| 5.3 | Não pode haver dois agendamentos sobrepostos no mesmo horário (cancelados não contam). Se a consulta de conflito falhar, **dá erro** em vez de deixar passar. | `verificarConflito` | 🆕 |
-| 5.4 | **Encaixe** não verifica conflito e, na agenda da equipe, encaixes existentes não bloqueiam horários. | `admin/agendar` | 🆕 |
+| 5.3 | Não pode haver dois agendamentos sobrepostos no mesmo horário (`cancelado` e `faltou` não bloqueiam o horário). Se a consulta de conflito falhar, **dá erro** em vez de deixar passar. | `verificarConflito` | 🆕 |
+| 5.4 | **Encaixe** não verifica conflito e, na agenda da equipe, encaixes existentes não bloqueiam horários. O horário enviado é gravado como veio (a auditoria propôs forçar `T00:00` para o encaixe não ser usado para fugir do preço de horário especial — **aguardando decisão**). | `admin/agendar` | 🆕 |
 | 5.5 | Só agendamento **pendente** pode ser confirmado ou recusado. Recusar = cancelar com motivo e avisar clínica e tutor. | `confirmar`, `recusar` | ⬜ |
 | 5.6 | Sedação e internação são cobradas pela clínica e não entram no valor; a mensagem ao tutor avisa. | `admin/agendar`, `confirmar` | ⬜ |
-| 5.7 | Mudança de data pela equipe avisa o tutor no WhatsApp, a não ser que salve "em silêncio". | `agendamentos/[id]` PATCH | ⬜ |
+| 5.7 | Somente mudança **real** de data/hora na edição pela equipe avisa o tutor no WhatsApp (`"Seu agendamento foi remarcado!"`), a não ser que salve "em silêncio". | `agendamentos/[id]` PATCH | 🆕 |
 | 5.8 | Agendamento vira **concluído** quando o número de laudos alcança o número de exames dele. | `laudos/*` | ⬜ |
 | 5.9 | Teste rápido feito pela própria clínica com o tutor pagando a BioPet → a comissão do teste fica para essa clínica automaticamente. | `clinica/agendamentos` | ⬜ |
 
@@ -105,7 +107,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 
 | # | Regra | Onde | Teste |
 |---|-------|------|-------|
-| 7.1 | Só dá para marcar falta em `agendado` ou `em atendimento`. | `faltou` | 🆕 |
+| 7.1 | Só dá para marcar falta em `agendado` ou `em atendimento`. Agendamentos com status `faltou` (assim como `cancelado`) não contam em receita, repasse de clínica, alertas de pagamento pendente nem comissão de extração. | `faltou`, `dashboard/resumo`, `relatorio/clinicas`, `comissao-saldo` | 🆕 |
 | 7.2 | Faltar **na revisão** consome o direito à revisão gratuita (o tutor é avisado). Faltar no **original** perde a revisão só se o exame permite revisão; a mensagem não fala disso. | `faltou` | 🆕 |
 | 7.3 | Revisão depende de configuração por exame (`revisao_config`): permite revisão, prazo em dias, máximo de revisões, gera laudo, valores. | `revisao-tipos` | ✅ |
 | 7.4 | Sem revisão se o original foi **cancelado**, **faltou** ou **ainda não aconteceu**. | `revisoes`, `agendar-revisao` | ✅ (parcial) |
@@ -124,7 +126,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | # | Regra | Onde | Teste |
 |---|-------|------|-------|
 | 8.1 | Um laudo por exame do agendamento: bloqueia novo laudo quando os laudos daquele tipo já alcançaram a quantidade de exames daquele tipo. Sem tipo informado, qualquer laudo bloqueia. | `jaTemLaudo` | 🆕 |
-| 8.2 | O laudo grava preço, custo e comissão do exame no momento da emissão (preço do agendamento quando houver, senão o da tabela). | `laudos/*` | ⬜ |
+| 8.2 | O laudo grava preço, custo e comissão do exame calculados **no servidor** no momento da emissão (Teste Rápido: preço pelo snapshot de `agendamento_testes_rapidos` ou catálogo `testes_rapidos`; comissão = comissão de laudo de `comissoes_exame`; valores vindos do navegador são ignorados e ids repetidos contam uma vez). | `laudos/*`, `gerar-teste-rapido` | 🆕 |
 | 8.3 | Laudo de teste rápido dá baixa de 1 kit por teste no estoque e grava o custo no laudo. | `baixarConsumoLaudo` | ⬜ |
 | 8.4 | Laudo sem agendamento pode ser **vinculado** (sugestão por tipo igual, sem laudo, data próxima) ou **dispensado**. | `laudos/[id]/vincular` | ⬜ |
 | 8.5 | Alerta "exames sem laudo": exame que passou há mais de **2 dias úteis** e não tem laudo (inclui `agendado`, para pegar falta não registrada). Ficam de fora: laudo dispensado e revisão sem laudo pedido. Também alerta laudo sem agendamento vinculado. | `dashboard/alertas` | ⬜ |
@@ -138,7 +140,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 9.1 | Três tipos de comissão: **laudo** (para quem emitiu), **extração** (vet que coletou a hemogasometria) e **clínica**. | `comissao-saldo` | ✅ |
 | 9.2 | Saldo por pessoa = saldo inicial + comissões desde **01/10/2026** − pagamentos não estornados. Vet com usuário vinculado soma no saldo do usuário. | `calcularSaldo` | ✅ |
 | 9.3 | Usuário com `recebe_comissao = false` não acumula comissão de laudo. | `carregarPosicoes` | ⬜ |
-| 9.4 | Pagamento de comissão: valor > 0 e ≤ R$ 100.000, data não futura. Se passar do devido, exige confirmar que é **adiantamento**. Vet com usuário vinculado não recebe pagamento separado. | `pagamentos-comissao` | ✅ |
+| 9.4 | Pagamento de comissão: valor > 0 e ≤ R$ 100.000 (`parseMoeda` aceita vírgula ou ponto decimal sem multiplicar por 100×), data não futura. Se passar do devido, exige confirmar que é **adiantamento**. Vet com usuário vinculado não recebe pagamento separado. | `pagamentos-comissao`, `moeda.ts` | ✅ |
 | 9.5 | Estorno de pagamento de comissão exige motivo e só uma vez. | `estornar` | ✅ |
 | 9.6 | Comissão da clínica: só abate o repasse quando a clínica recebe do tutor; quando a BioPet recebe direto, a comissão fica devida à clínica (`comissao_clinica_id`) e o admin confirma o pagamento. | `precificarExames`, `admin/clinicas/[id]/comissao` | 🆕 (abatimento) |
 | 9.7 | Repasse da clínica confirmado pelo admin → `pago_clinica`. | `admin/clinicas/[id]/repasse` | ⬜ |
@@ -172,6 +174,30 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 11.11 | Webhook do agente só aceita o segredo; a rota pública responde 403. | `webhook-auth` | ✅ |
 | 11.12 | Encaminhamento + vet = agendamento normal; emergência aguda é exceção absoluta; tutor já ciente com vet orientando não precisa escalar. | prompt / memória | comportamental |
 | 11.13 | Lembrete de pergunta ignorada (reperguntar sozinha). | `agente/lembretes` | ⬜ (em andamento) |
+
+---
+
+## Etapa 12 — Orçamento
+
+| # | Regra | Teste | Status |
+|---|---|---|---|
+| 12.1 | Orçamento é só um PDF para o particular: PIX e cartão, preço sempre da tabela (nunca digitado), não cria agendamento, estoque nem comissão. Exame que varia por horário mostra o total fora do horário comercial à parte. | `orcamento` | ✅ |
+| 12.2 | Validade padrão de 15 dias (mín. 1, máx. 90), contada da data de emissão no fuso de Brasília. | `orcamento` | ✅ |
+
+---
+
+## Etapa 13 — Segurança, Pagamentos e Integridade
+
+| # | Regra | Onde | Status |
+|---|---|---|---|
+| 13.1 | Cliente Supabase do servidor exige `SUPABASE_SERVICE_ROLE_KEY` (nunca cai para chave pública/anon) e bloqueia import no client via `server-only`. | `supabase.ts` | ✅ |
+| 13.2 | Gravação/substituição de PDF é atômica (`tmp` + `rename`), valida *path traversal* e arquiva versão anterior em `archive/`. | `pdf-storage.ts` | ✅ |
+| 13.3 | Webhook Mercado Pago usa claim atômico (`mp_payment_id IS NULL`) evitando duplicidade concorrente; PIX rejeita agendamento `cancelado`/`faltou` e expira em `-03:00` sem deslocamento de +3h. | `webhook`, `criar-pix` | ✅ |
+| 13.4 | Geração de PDF sanitiza HTML rico (remove scripts, iframes, SVG, `on*` e URIs externas/`file://`) e bloqueia navegação de rede não autorizada no Puppeteer. | `sanitize-laudo-html.ts`, `chromium.ts` | ✅ |
+| 13.5 | Busca de tutores pela clínica: **continua global** (com a telemetria temporária). O escopo por clínica + CPF mascarado proposto pela auditoria está guardado na branch `backup/auditoria-snapshot-04dez`, **aguardando decisão**. | `clinica/buscar-tutor` | — |
+| 13.6 | Rotas de login e recuperação aplicam rate limit (`429`), `vet/auth` evita enumeração e recuperação de vet expira em 2h (convite/reset do admin: 7 dias). O IP do rate limit vem do `X-Real-IP` ou do **último** item do `X-Forwarded-For` (o primeiro é forjável pelo cliente). | `rate-limit.ts`, `vet/recuperar/*` | ✅ |
+| 13.7 | Em PRD, além de agendamentos/laudos/tutores/pets, não podem ser apagados: pagamentos e saldo inicial de comissão, consumíveis e movimentos de estoque, clínicas, veterinários, usuários do sistema e histórico de preços (migration v56). | `migration_v56` | ⬜ |
+| 13.8 | Todas as tabelas do schema `public` têm RLS ligado e nenhum privilégio para `anon`/`authenticated`; um pagamento do Mercado Pago só pode estar em um agendamento (índice único). | `migration_v55` | ⬜ |
 
 ---
 
