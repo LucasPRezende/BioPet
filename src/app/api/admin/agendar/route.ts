@@ -16,6 +16,7 @@ import {
   resolverComissoes,
   resolverDuracoesExames,
   CatalogoInvalidoError,
+  dataHoraDoEncaixe,
   type ExameInput,
   type BioquimicaInput,
   type TesteRapidoInput,
@@ -90,6 +91,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Informe o pet (pet_id ou pet_nome).' }, { status: 400 })
   }
 
+  // Encaixe não tem horário: grava sempre a meia-noite do dia (regra 5.4).
+  const dataHora: string = encaixe ? dataHoraDoEncaixe(String(data_hora)) : data_hora
+
   // Desconto é exclusivo de admin e nunca pode ser negativo
   if (examesArr.some(e => Number(e.desconto ?? 0) < 0)) {
     return NextResponse.json({ error: 'Desconto não pode ser negativo.' }, { status: 400 })
@@ -141,7 +145,7 @@ export async function POST(request: NextRequest) {
   // Verifica conflito de horário ANTES de criar tutor/pet (ignora encaixes se não for encaixe)
   if (!encaixe) {
     const totalDuracao = examesComDuracao.reduce((s, e) => s + e.duracao_minutos, 0)
-    const conflito = await verificarConflito(data_hora, totalDuracao, { ignorarEncaixe: true })
+    const conflito = await verificarConflito(dataHora, totalDuracao, { ignorarEncaixe: true })
     if (conflito) return NextResponse.json({ error: 'Já existe um agendamento neste horário.' }, { status: 409 })
   }
 
@@ -202,7 +206,7 @@ export async function POST(request: NextRequest) {
     bio:              bioPayload,
     testesRapidos:    testePayload,
     pcrs:             pcrPayload,
-    dataHora:         data_hora,
+    dataHora:         dataHora,
     encaixe:          encaixe ?? false,
     pagamentoClinica: pagResp === 'clinica',
   })
@@ -218,7 +222,7 @@ export async function POST(request: NextRequest) {
       pet_id:                petIdFinal,
       system_user_id:        session.userId,
       tipo_exame:            tipoExameLabel,
-      data_hora,
+      data_hora: dataHora,
       duracao_minutos:       totalDuracaoMin,
       valor:                 valorTotal > 0 ? valorTotal : null,
       forma_pagamento:       forma_pagamento ?? 'a confirmar',
@@ -252,10 +256,10 @@ export async function POST(request: NextRequest) {
 
   // 6. Notificação WhatsApp para o tutor
   const isEncaixe   = encaixe ?? false
-  const dataFmt     = formatDataHora(data_hora, isEncaixe)
-  const dataFmtData = formatDataHora(data_hora, true)
-  const horaInicio  = (data_hora.split('T')[1] ?? '').substring(0, 5).replace(':', 'h').replace(/h00$/, 'h')
-  const horaFim     = horaFimStr(data_hora, totalDuracaoMin).replace(':', 'h').replace(/h00$/, 'h')
+  const dataFmt     = formatDataHora(dataHora, isEncaixe)
+  const dataFmtData = formatDataHora(dataHora, true)
+  const horaInicio  = (dataHora.split('T')[1] ?? '').substring(0, 5).replace(':', 'h').replace(/h00$/, 'h')
+  const horaFim     = horaFimStr(dataHora, totalDuracaoMin).replace(':', 'h').replace(/h00$/, 'h')
   const fmtBRL = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
   const descontoTotal = examesPrecificados.reduce((s, e) => s + Number(e.desconto ?? 0), 0)
   const subtotalBruto = valorTotal + descontoTotal

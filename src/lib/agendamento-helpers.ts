@@ -64,6 +64,16 @@ export function agoraLocalISO(): string {
 }
 
 // Validade do link público de pagamento PIX já pago, contada da data do exame.
+/**
+ * Encaixe é "só o dia, sem horário fixo": grava sempre meia-noite da data,
+ * igual ao formulário do admin e à remarcação na agenda. Assim a hora que um
+ * cliente qualquer mande não vira horário falso na agenda nem nas mensagens.
+ */
+export function dataHoraDoEncaixe(dataHora: string): string {
+  const dia = dataHora.trim().slice(0, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(dia) ? `${dia}T00:00:00` : dataHora
+}
+
 export const PIX_LINK_VALIDADE_DIAS = 7
 
 /**

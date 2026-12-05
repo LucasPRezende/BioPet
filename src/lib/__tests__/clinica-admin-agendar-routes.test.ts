@@ -241,7 +241,9 @@ describe('POST /api/admin/agendar — validações de desconto, encaixe e catál
     expect(rUser.status).toBe(403)
   })
 
-  it('encaixe mantém a data_hora como veio (decisão do dono pendente) e usa a duração da tabela', async () => {
+  it('encaixe grava só o dia (meia-noite), ignora a hora enviada e usa a duração da tabela', async () => {
+    // 20h seria horário especial: encaixe não tem horário, então nem a hora
+    // nem o preço especial valem — vai o preço comercial da tabela.
     const res = await ADMIN_AGENDAR(postAdmin({
       data_hora: `${SEG}T20:00:00`,
       encaixe: true,
@@ -249,7 +251,7 @@ describe('POST /api/admin/agendar — validações de desconto, encaixe e catál
     }))
     expect(res.status).toBe(201)
     expect(fake.insertsEm('agendamentos')[0]).toMatchObject({
-      data_hora: `${SEG}T20:00:00`,
+      data_hora: `${SEG}T00:00:00`,
       encaixe: true,
       duracao_minutos: 60,
       valor: 180,
