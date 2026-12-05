@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
+import { randomUUID } from 'node:crypto'
+
+// Senhas de teste geradas na hora: nenhum valor fixo de senha fica no repositório.
+const senhaFake = () => `t-${randomUUID()}`
 
 vi.mock('@/lib/supabase', async () => (await import('./fake-supabase')).modulo)
 
@@ -43,7 +47,7 @@ describe('Rate limiting em /api/auth/login-unificado', () => {
       const req = new NextRequest('http://localhost/api/auth/login-unificado', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.10' },
-        body: JSON.stringify({ email: `teste${i}@biopet.com`, password: 'errada' }),
+        body: JSON.stringify({ email: `teste${i}@biopet.com`, password: senhaFake() }),
       })
       const res = await LOGIN_UNIFICADO(req)
       expect(res.status).toBe(401)
@@ -52,7 +56,7 @@ describe('Rate limiting em /api/auth/login-unificado', () => {
     const req11 = new NextRequest('http://localhost/api/auth/login-unificado', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.10' },
-      body: JSON.stringify({ email: 'teste10@biopet.com', password: 'errada' }),
+      body: JSON.stringify({ email: 'teste10@biopet.com', password: senhaFake() }),
     })
     const res11 = await LOGIN_UNIFICADO(req11)
     expect(res11.status).toBe(429)
@@ -67,18 +71,18 @@ describe('POST /api/vet/auth — prevenção de enumeração de conta', () => {
       new NextRequest('http://localhost/api/vet/auth', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.20' },
-        body: JSON.stringify({ whatsapp: '24999990001', password: 'qualquer-senha' }),
+        body: JSON.stringify({ whatsapp: '24999990001', password: senhaFake() }),
       }),
     )
     const msg1 = (await resNaoExiste.json()).error
 
-    const hash = await hashPassword('senha-certa-123')
+    const hash = await hashPassword(senhaFake())
     fake.tabelas.veterinarios = [{ id: 1, senha_hash: hash, convite_aceito: true }]
     const resSenhaErrada = await VET_AUTH(
       new NextRequest('http://localhost/api/vet/auth', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.21' },
-        body: JSON.stringify({ whatsapp: '24999990002', password: 'senha-errada' }),
+        body: JSON.stringify({ whatsapp: '24999990002', password: senhaFake() }),
       }),
     )
     const msg2 = (await resSenhaErrada.json()).error
@@ -127,7 +131,7 @@ describe('Recuperação de senha de veterinário — anti-flood e expiração', 
       new NextRequest('http://localhost/api/vet/recuperar/confirmar', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.40' },
-        body: JSON.stringify({ token: 'tok-expirado', password: 'nova-senha-forte' }),
+        body: JSON.stringify({ token: 'tok-expirado', password: senhaFake() }),
       }),
     )
     expect(resExpirado.status).toBe(410)
@@ -141,7 +145,7 @@ describe('Recuperação de senha de veterinário — anti-flood e expiração', 
       new NextRequest('http://localhost/api/vet/recuperar/confirmar', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.41' },
-        body: JSON.stringify({ token: 'tok-valido', password: 'nova-senha-forte' }),
+        body: JSON.stringify({ token: 'tok-valido', password: senhaFake() }),
       }),
     )
     expect(resValido.status).toBe(200)

@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
+import { randomUUID } from 'node:crypto'
+
+// Senhas de teste geradas na hora: nenhum valor fixo de senha fica no repositório.
+const SENHA_VET     = `t-${randomUUID()}`
+const SENHA_INVASOR = `t-${randomUUID()}`
+const SENHA_CLINICA = `t-${randomUUID()}`
 
 vi.mock('@/lib/supabase', async () => (await import('./fake-supabase')).modulo)
 
@@ -63,11 +69,11 @@ describe('Ciclo de vida de token_convite (vet e clínica) e invalidação de ses
     const rCad = await VET_CADASTRO(new NextRequest('http://localhost/api/vet/cadastro', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: 'tok-inicial', password: 'senhaSegura123' }),
+      body: JSON.stringify({ token: 'tok-inicial', password: SENHA_VET }),
     }))
     expect(rCad.status).toBe(200)
     expect(fake.updatesDe('veterinarios')[0]).toMatchObject({
-      senha_hash:     'hash:senhaSegura123',
+      senha_hash:     `hash:${SENHA_VET}`,
       convite_aceito: true,
       token_convite:  null,
     })
@@ -78,7 +84,7 @@ describe('Ciclo de vida de token_convite (vet e clínica) e invalidação de ses
     const rRec = await VET_RECUPERAR_CONFIRMAR(new NextRequest('http://localhost/api/vet/recuperar/confirmar', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: 'tok-inicial', password: 'hackerPassword' }),
+      body: JSON.stringify({ token: 'tok-inicial', password: SENHA_INVASOR }),
     }))
     expect(rRec.status).toBe(404)
     expect(fake.updatesDe('veterinarios')).toHaveLength(0)
@@ -89,7 +95,7 @@ describe('Ciclo de vida de token_convite (vet e clínica) e invalidação de ses
     const res = await CLINICA_CADASTRO(new NextRequest('http://localhost/api/clinica/cadastro', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: 'tok-cli', password: 'senhaClinica123' }),
+      body: JSON.stringify({ token: 'tok-cli', password: SENHA_CLINICA }),
     }))
     expect(res.status).toBe(200)
     expect(fake.updatesDe('clinicas')[0]).toMatchObject({
