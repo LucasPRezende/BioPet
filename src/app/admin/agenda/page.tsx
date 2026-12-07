@@ -915,11 +915,13 @@ function EditAgendamentoModal({ ag, onClose, onSaved }: {
                 className="w-4 h-4 rounded border-gray-300 text-[#8a6e36] focus:ring-[#8a6e36]" />
               <span className="text-sm text-gray-600">Laudo dispensado <span className="text-gray-400 text-xs">(gratuito ou emissão não solicitada)</span></span>
             </label>
-            <label className="flex items-center gap-2 cursor-pointer select-none">
-              <input type="checkbox" checked={notificar} onChange={e => setNotificar(e.target.checked)}
-                className="w-4 h-4 rounded border-gray-300 text-[#8a6e36] focus:ring-[#8a6e36]" />
-              <span className="text-sm text-gray-600">Notificar o tutor pelo WhatsApp <span className="text-gray-400 text-xs">(desmarque para salvar em silêncio)</span></span>
-            </label>
+            {(data !== dataStr || (!ag.encaixe && hora !== horaStr)) && (
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input type="checkbox" checked={notificar} onChange={e => setNotificar(e.target.checked)}
+                  className="w-4 h-4 rounded border-gray-300 text-[#8a6e36] focus:ring-[#8a6e36]" />
+                <span className="text-sm text-gray-600">Avisar remarcação no WhatsApp <span className="text-gray-400 text-xs">(desmarque para salvar em silêncio)</span></span>
+              </label>
+            )}
             <div>
               <label className="block text-xs font-semibold text-gray-500 mb-1">Observações</label>
               <textarea value={obs} onChange={e => setObs(e.target.value)} rows={2}
@@ -1665,7 +1667,8 @@ export default function AgendaPage() {
   })()
 
   const selectedDateObj = new Date(`${selectedDate}T12:00:00`)
-  const fmtData = `${DIAS_SEMANA[selectedDateObj.getDay()]}, ${selectedDateObj.getDate()} de ${MESES_LONGO[selectedDateObj.getMonth()]} de ${selectedDateObj.getFullYear()}`
+  const fmtDataRaw = `${DIAS_SEMANA[selectedDateObj.getDay()]}, ${selectedDateObj.getDate()} de ${MESES_LONGO[selectedDateObj.getMonth()]} de ${selectedDateObj.getFullYear()}`
+  const fmtData = fmtDataRaw.charAt(0).toUpperCase() + fmtDataRaw.slice(1)
   const totalDia = agendamentos.length
 
   // Pendências futuras: exclui o dia selecionado (já visível na lista abaixo)
@@ -1705,7 +1708,7 @@ export default function AgendaPage() {
             <div className="flex items-center justify-between">
               <button onClick={() => setWeekStart(addDays(weekStart, -7))}
                 className="p-2 hover:bg-gray-100 rounded-lg transition text-gray-500 text-lg leading-none">‹</button>
-              <span className="text-sm font-semibold text-gray-600 capitalize">{weekLabel}</span>
+              <span className="text-sm font-semibold text-gray-600">{weekLabel}</span>
               <button onClick={() => setWeekStart(addDays(weekStart, 7))}
                 className="p-2 hover:bg-gray-100 rounded-lg transition text-gray-500 text-lg leading-none">›</button>
             </div>
@@ -1748,23 +1751,23 @@ export default function AgendaPage() {
         )}
 
         {/* Cabeçalho do dia */}
-        <div className="flex items-center justify-between px-1">
-          <div>
-            <h2 className="text-base font-bold text-[#19202d] capitalize">{fmtData}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-[#19202d]">{fmtData}</h2>
             {!loading && (
               <p className="text-xs text-gray-400 mt-0.5">
                 {totalDia === 0 ? 'Sem agendamentos' : `${totalDia} agendamento${totalDia > 1 ? 's' : ''}`}
               </p>
             )}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             {selectedDate !== hoje && (
-              <button onClick={() => selectDate(hoje)} className="text-xs text-[#8a6e36] font-semibold hover:underline">
+              <button onClick={() => selectDate(hoje)} className="text-xs text-[#8a6e36] font-semibold hover:underline whitespace-nowrap">
                 Ir para hoje →
               </button>
             )}
             <button onClick={() => setNovoModal(true)}
-              className="bg-[#19202d] hover:bg-[#232d3f] text-white text-xs font-bold px-4 py-2 rounded-lg transition">
+              className="bg-[#19202d] hover:bg-[#232d3f] text-white text-xs font-bold px-4 py-2 rounded-lg transition whitespace-nowrap">
               + Novo agendamento
             </button>
           </div>
@@ -1773,7 +1776,7 @@ export default function AgendaPage() {
         {/* Resumo do dia + filtros rápidos */}
         {!loading && totalDia > 0 && (
           <div className="space-y-2.5">
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button onClick={() => setFiltroPend(p => p === 'confirmacao' ? 'todos' : 'confirmacao')}
                 className={`text-left px-3 py-2.5 rounded-lg border transition ${chipClasses(filtroPend === 'confirmacao')}`}>
                 <p className={`text-xl font-extrabold leading-none ${filtroPend === 'confirmacao' ? 'text-amber-700' : 'text-[#19202d]'}`}>{countConfirmacao}</p>

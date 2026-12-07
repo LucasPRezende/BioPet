@@ -14,12 +14,16 @@ import {
   insertPcrs,
   precificarExames,
   resolverComissoes,
+  resolverDuracoesExames,
+  CatalogoInvalidoError,
+  dataHoraDoEncaixe,
   type ExameInput,
   type BioquimicaInput,
   type TesteRapidoInput,
   type PcrInput,
 } from '@/lib/agendamento-helpers'
 import { formaEfetiva } from '@/lib/pricing'
+import { gratuidadeNegada, ERRO_GRATUIDADE } from '@/lib/gratuidade'
 
 const DIAS_PT = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado']
 
@@ -87,10 +91,62 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Informe o pet (pet_id ou pet_nome).' }, { status: 400 })
   }
 
-  // Desconto é exclusivo de admin
+  // Encaixe não tem horário: grava sempre a meia-noite do dia (regra 5.4).
+  const dataHora: string = encaixe ? dataHoraDoEncaixe(String(data_hora)) : data_hora
+
+  // Desconto é exclusivo de admin e nunca pode ser negativo
+  if (examesArr.some(e => Number(e.desconto ?? 0) < 0)) {
+    return NextResponse.json({ error: 'Desconto não pode ser negativo.' }, { status: 400 })
+  }
   const temDesconto = examesArr.some(e => Number(e.desconto ?? 0) > 0)
   if (temDesconto && session.role !== 'admin') {
     return NextResponse.json({ error: 'Apenas administradores podem aplicar desconto.' }, { status: 403 })
+  }
+  if (gratuidadeNegada(forma_pagamento, session.role)) {
+    return NextResponse.json({ error: ERRO_GRATUIDADE }, { status: 403 })
+  }
+
+  const bioRaw    = Array.isArray(bioquimica_selecionados) ? bioquimica_selecionados as BioquimicaInput[] : []
+  const testesRaw = Array.isArray(testes_rapidos_selecionados) ? testes_rapidos_selecionados as TesteRapidoInput[] : []
+  const pcrsRaw   = Array.isArray(pcr_selecionados) ? pcr_selecionados as PcrInput[] : []
+  const pagarGratuito = (forma_pagamento ?? '').toLowerCase() === 'gratuito'
+
+  if (!pagarGratuito && examesArr.some(e => e.tipo_exame === 'Bioquímica') && bioRaw.length === 0) {
+    return NextResponse.json({ error: 'Selecione ao menos um sub-exame de Bioquímica.' }, { status: 400 })
+  }
+  if (!pagarGratuito && examesArr.some(e => e.tipo_exame === 'Teste Rápido') && testesRaw.length === 0) {
+    return NextResponse.json({ error: 'Selecione ao menos um Teste Rápido.' }, { status: 400 })
+  }
+  if (!pagarGratuito && examesArr.some(e => e.tipo_exame === 'PCR') && pcrsRaw.length === 0) {
+    return NextResponse.json({ error: 'Selecione ao menos um PCR.' }, { status: 400 })
+  }
+
+  // Preço e comissão de cada sub-exame vêm do catálogo no banco, nunca do corpo da
+  // requisição; a duração de cada exame vem de comissoes_exame (não do cliente).
+  let bioPayload: BioquimicaInput[]
+  let testePayload: TesteRapidoInput[]
+  let pcrPayload: PcrInput[]
+  let examesComDuracao: ExameInput[]
+  try {
+    const resolvidos = await resolverComissoes(bioRaw, testesRaw, {
+      gratuito: pagarGratuito, pcrs: pcrsRaw, validarExistencia: true,
+    })
+    bioPayload       = resolvidos.bio
+    testePayload     = resolvidos.testes
+    pcrPayload       = resolvidos.pcrs
+    examesComDuracao = await resolverDuracoesExames(examesArr)
+  } catch (e) {
+    if (e instanceof CatalogoInvalidoError) {
+      return NextResponse.json({ error: e.message }, { status: 400 })
+    }
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Erro ao validar exames.' }, { status: 500 })
+  }
+
+  // Verifica conflito de horário ANTES de criar tutor/pet (ignora encaixes se não for encaixe)
+  if (!encaixe) {
+    const totalDuracao = examesComDuracao.reduce((s, e) => s + e.duracao_minutos, 0)
+    const conflito = await verificarConflito(dataHora, totalDuracao, { ignorarEncaixe: true })
+    if (conflito) return NextResponse.json({ error: 'Já existe um agendamento neste horário.' }, { status: 409 })
   }
 
   const telNorm = normalizeTelefone(telefone)
@@ -137,36 +193,21 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // 3. Verifica conflito de horário (ignora encaixes se não for encaixe)
-  if (!encaixe) {
-    const totalDuracao = examesArr.reduce((s, e) => s + e.duracao_minutos, 0)
-    const conflito = await verificarConflito(data_hora, totalDuracao, { ignorarEncaixe: true })
-    if (conflito) return NextResponse.json({ error: 'Já existe um agendamento neste horário.' }, { status: 409 })
-  }
-
   // 4. Recalcula os preços no backend (fonte de verdade) e cria o agendamento
   const pagResp         = pagamento_responsavel ?? 'tutor'
   const entrega         = entrega_pagamento ?? 'link'
-  const pagarGratuito   = (forma_pagamento ?? '').toLowerCase() === 'gratuito'
   const pagarClinica    = !pagarGratuito && (pagResp === 'clinica' || forma_pagamento === 'pix_presencial')
   const pagarPresencial = !pagarGratuito && !pagarClinica && entrega === 'presencial'
   const statusPag       = pagarGratuito ? 'pago' : (pagarClinica || pagarPresencial ? 'a_receber' : 'pendente')
 
-  // A comissão de cada item vem do catálogo no banco, nunca do corpo da requisição.
-  const { bio: bioPayload, testes: testePayload, pcrs: pcrPayload } = await resolverComissoes(
-    Array.isArray(bioquimica_selecionados) ? bioquimica_selecionados as BioquimicaInput[] : [],
-    Array.isArray(testes_rapidos_selecionados) ? testes_rapidos_selecionados as TesteRapidoInput[] : [],
-    { gratuito: pagarGratuito,
-      pcrs: Array.isArray(pcr_selecionados) ? pcr_selecionados as PcrInput[] : [] },
-  )
-  const examesPrecificados = await precificarExames(examesArr, {
-    forma:           formaEfetiva(pagResp, forma_pagamento),
-    gratuito:        pagarGratuito,
-    bio:             bioPayload,
-    testesRapidos:   testePayload,
-    pcrs:            pcrPayload,
-    dataHora:        data_hora,
-    encaixe:         encaixe ?? false,
+  const examesPrecificados = await precificarExames(examesComDuracao, {
+    forma:            formaEfetiva(pagResp, forma_pagamento),
+    gratuito:         pagarGratuito,
+    bio:              bioPayload,
+    testesRapidos:    testePayload,
+    pcrs:             pcrPayload,
+    dataHora:         dataHora,
+    encaixe:          encaixe ?? false,
     pagamentoClinica: pagResp === 'clinica',
   })
 
@@ -181,7 +222,7 @@ export async function POST(request: NextRequest) {
       pet_id:                petIdFinal,
       system_user_id:        session.userId,
       tipo_exame:            tipoExameLabel,
-      data_hora,
+      data_hora: dataHora,
       duracao_minutos:       totalDuracaoMin,
       valor:                 valorTotal > 0 ? valorTotal : null,
       forma_pagamento:       forma_pagamento ?? 'a confirmar',
@@ -203,18 +244,22 @@ export async function POST(request: NextRequest) {
 
   if (errAg) return NextResponse.json({ error: errAg.message }, { status: 500 })
 
-  // 5. Insere exames (já precificados pelo backend) e sub-exames de bioquímica
-  await insertExames(agendamento.id, examesPrecificados)
-  await insertBioquimica(agendamento.id, bioPayload)
-  await insertTestesRapidos(agendamento.id, testePayload)
-  await insertPcrs(agendamento.id, pcrPayload)
+  // 5. Insere exames (já precificados pelo backend) e sub-exames (bioquímica/testes rápidos/PCR)
+  try {
+    await insertExames(agendamento.id, examesPrecificados)
+    await insertBioquimica(agendamento.id, bioPayload)
+    await insertTestesRapidos(agendamento.id, testePayload)
+    await insertPcrs(agendamento.id, pcrPayload)
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Erro ao gravar itens do agendamento.' }, { status: 500 })
+  }
 
   // 6. Notificação WhatsApp para o tutor
-  const isEncaixe  = encaixe ?? false
-  const dataFmt    = formatDataHora(data_hora, isEncaixe)
-  const dataFmtData = formatDataHora(data_hora, true)
-  const horaInicio = (data_hora.split('T')[1] ?? '').substring(0, 5).replace(':', 'h').replace(/h00$/, 'h')
-  const horaFim    = horaFimStr(data_hora, totalDuracaoMin).replace(':', 'h').replace(/h00$/, 'h')
+  const isEncaixe   = encaixe ?? false
+  const dataFmt     = formatDataHora(dataHora, isEncaixe)
+  const dataFmtData = formatDataHora(dataHora, true)
+  const horaInicio  = (dataHora.split('T')[1] ?? '').substring(0, 5).replace(':', 'h').replace(/h00$/, 'h')
+  const horaFim     = horaFimStr(dataHora, totalDuracaoMin).replace(':', 'h').replace(/h00$/, 'h')
   const fmtBRL = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
   const descontoTotal = examesPrecificados.reduce((s, e) => s + Number(e.desconto ?? 0), 0)
   const subtotalBruto = valorTotal + descontoTotal

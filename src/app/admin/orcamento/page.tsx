@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 
-interface Item { nome: string; pix: number }
+/** pix/cartao = valor no horário comercial, o mesmo que vai para o total do PDF. */
+interface Item { nome: string; pix: number; cartao?: number }
 interface Catalogo { exames: Item[]; bioquimica: Item[]; testes_rapidos: Item[]; pcr: Item[] }
 type Grupo = keyof Catalogo
 
@@ -45,6 +46,21 @@ export default function OrcamentoPage() {
     return { exames: f(catalogo.exames), bioquimica: f(catalogo.bioquimica), testes_rapidos: f(catalogo.testes_rapidos), pcr: f(catalogo.pcr) }
   }, [catalogo, q])
   const total = sel.exames.length + sel.bioquimica.length + sel.testes_rapidos.length + sel.pcr.length
+
+  // Total ao vivo no rodapé (horário comercial). Cartão vazio cai no PIX, como no PDF.
+  const valores = useMemo(() => {
+    let pix = 0
+    let cartao = 0
+    for (const { chave } of GRUPOS) {
+      for (const nome of sel[chave]) {
+        const i = catalogo[chave].find(x => x.nome === nome)
+        if (!i) continue
+        pix += Number(i.pix ?? 0)
+        cartao += Number(i.cartao ?? i.pix ?? 0)
+      }
+    }
+    return { pix, cartao }
+  }, [sel, catalogo])
 
   async function gerar() {
     setErro('')
@@ -124,10 +140,19 @@ export default function OrcamentoPage() {
 
       {erro && <p className="mt-4 text-sm text-red-600">{erro}</p>}
 
-      <div className="sticky bottom-0 bg-white/90 backdrop-blur mt-6 py-3 flex items-center justify-between border-t border-gray-100">
-        <span className="text-sm text-gray-500">{total} exame{total === 1 ? '' : 's'} selecionado{total === 1 ? '' : 's'}</span>
+      <div className="sticky bottom-0 bg-white/95 backdrop-blur mt-6 py-3 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100">
+        <div className="text-sm">
+          <span className="text-gray-500">{total} exame{total === 1 ? '' : 's'} selecionado{total === 1 ? '' : 's'}</span>
+          {total > 0 && (
+            <span className="block sm:inline sm:ml-3 text-xs sm:text-sm font-semibold text-[#19202d]">
+              PIX: <span className="text-[#8a6e36]">{brl(valores.pix)}</span>
+              <span className="text-gray-300 mx-1.5">·</span>
+              Cartão: <span>{brl(valores.cartao)}</span>
+            </span>
+          )}
+        </div>
         <button onClick={gerar} disabled={gerando}
-          className="bg-[#19202d] text-white text-sm font-semibold px-5 py-2.5 rounded-lg disabled:opacity-50">
+          className="bg-[#19202d] hover:bg-[#232d3f] text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition disabled:opacity-50 shrink-0">
           {gerando ? 'Gerando…' : 'Gerar PDF'}
         </button>
       </div>

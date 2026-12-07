@@ -76,8 +76,15 @@ describe('GET /api/orcamento — catálogo da tela', () => {
   it('lista teste rápido e PCR com valor e esconde os sem valor cadastrado', async () => {
     const res = await GET(new NextRequest('http://localhost/api/orcamento', { headers: { cookie: 'sess=ok' } }))
     const j = await res.json()
-    expect(j.testes_rapidos).toEqual([{ nome: 'Combo FIV / FeLV', pix: 160 }])
-    expect(j.pcr).toEqual([{ nome: 'PCR Cinomose', pix: 300 }])
-    expect(j.bioquimica).toEqual([{ nome: 'Glicose', pix: 20 }])
+    expect(j.testes_rapidos).toEqual([{ nome: 'Combo FIV / FeLV', pix: 160, cartao: 170 }])
+    expect(j.pcr).toEqual([{ nome: 'PCR Cinomose', pix: 300, cartao: 330 }])
+    expect(j.bioquimica).toEqual([{ nome: 'Glicose', pix: 20, cartao: 22 }])
+  })
+
+  it('traz o cartão do horário comercial, igual ao total do PDF (total ao vivo da tela)', async () => {
+    const res = await GET(new NextRequest('http://localhost/api/orcamento', { headers: { cookie: 'sess=ok' } }))
+    const j = await res.json()
+    // Ultrassom varia por horário: o rodapé usa o comercial (275), não o fora de horário (385).
+    expect(j.exames).toEqual([{ nome: 'Ultrassom', pix: 250, cartao: 275 }])
   })
 })

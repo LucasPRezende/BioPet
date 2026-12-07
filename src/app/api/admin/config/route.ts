@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 
-const CONFIG_KEYS = ['ai_model', 'ai_gemini_key', 'ai_gemini_system', 'ai_claude_key', 'ai_claude_endpoint', 'ai_claude_system']
+const CONFIG_KEYS = ['ai_model', 'ai_gemini_key', 'ai_gemini_system', 'ai_claude_key', 'ai_claude_system']
 
 async function getSession(request: NextRequest) {
   const cookie = request.cookies.get(SESSION_COOKIE_NAME)?.value
@@ -34,11 +34,10 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     configured,
     model,
-    gemini_key:      map.ai_gemini_key      ?? '',
-    gemini_system:   map.ai_gemini_system   ?? '',
-    claude_key:      map.ai_claude_key      ?? '',
-    claude_endpoint: map.ai_claude_endpoint ?? '',
-    claude_system:   map.ai_claude_system   ?? '',
+    gemini_key:    map.ai_gemini_key    ?? '',
+    gemini_system: map.ai_gemini_system ?? '',
+    claude_key:    map.ai_claude_key    ?? '',
+    claude_system: map.ai_claude_system ?? '',
   })
 }
 
@@ -49,12 +48,11 @@ export async function POST(request: NextRequest) {
   if (session.role !== 'admin') return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 })
 
   const body: {
-    model?:           string
-    gemini_key?:      string
-    gemini_system?:   string
-    claude_key?:      string
-    claude_endpoint?: string
-    claude_system?:   string
+    model?:         string
+    gemini_key?:    string
+    gemini_system?: string
+    claude_key?:    string
+    claude_system?: string
   } = await request.json().catch(() => ({}))
 
   const upserts: { key: string; value: string; updated_at: string }[] = []
@@ -64,12 +62,11 @@ export async function POST(request: NextRequest) {
     if (val !== undefined) upserts.push({ key, value: val.trim(), updated_at: now })
   }
 
-  add('ai_model',           body.model)
-  add('ai_gemini_key',      body.gemini_key)
-  add('ai_gemini_system',   body.gemini_system)
-  add('ai_claude_key',      body.claude_key)
-  add('ai_claude_endpoint', body.claude_endpoint)
-  add('ai_claude_system',   body.claude_system)
+  add('ai_model',         body.model)
+  add('ai_gemini_key',    body.gemini_key)
+  add('ai_gemini_system', body.gemini_system)
+  add('ai_claude_key',    body.claude_key)
+  add('ai_claude_system', body.claude_system)
 
   if (upserts.length === 0) return NextResponse.json({ error: 'Nenhum campo enviado.' }, { status: 400 })
 

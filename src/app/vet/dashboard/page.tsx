@@ -134,6 +134,7 @@ export default function VetDashboard() {
         ) : (
           <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
             <div className="h-1 bg-gold-stripe" />
+            <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-50 border-b">
                 <tr>
@@ -182,6 +183,7 @@ export default function VetDashboard() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </main>

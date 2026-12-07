@@ -2,7 +2,8 @@ import 'server-only'
 import fs from 'fs'
 import path from 'path'
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
-import { launchBrowser } from './chromium'
+import { launchBrowser, configureSafePdfPage } from './chromium'
+import { sanitizeLaudoHtml } from './sanitize-laudo-html'
 
 export interface LaudoFormData {
   animal:             string
@@ -62,6 +63,7 @@ export async function generateLaudoPDF(
   let bodyPdfBytes: Uint8Array
   try {
     const page = await browser.newPage()
+    await configureSafePdfPage(page)
     await page.setViewport({ width: 1240, height: 1754, deviceScaleFactor: 2 })
     await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30_000 })
     bodyPdfBytes = await page.pdf({
@@ -321,7 +323,7 @@ html, body {
     <div class="rule"></div>
   </div>
 
-  <div class="laudo-content">${data.texto}</div>
+  <div class="laudo-content">${sanitizeLaudoHtml(data.texto)}</div>
 
   <section class="sign-section">
     <div class="signature">

@@ -1,6 +1,7 @@
 'use client'
 
 import { Fragment, useState, useEffect, useCallback } from 'react'
+import { parseMoeda } from '@/lib/moeda'
 
 interface Consumivel {
   id:               number
@@ -90,11 +91,8 @@ function fmtData(iso: string | null) {
   return `${d}/${m}/${y}`
 }
 
-// Aceita "1.234,56", "1234,56" e "1234.56"
-function parseValor(v: string) {
-  const t = v.trim()
-  return Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t)
-}
+// Aceita "1.234,56", "1234,56", "1234.56" e "1.500"
+const parseValor = parseMoeda
 
 function fmtDataHora(iso: string) {
   return `${fmtData(iso)} ${iso.slice(11, 16)}`
@@ -308,7 +306,104 @@ export default function EstoquePage() {
           {visiveis.length === 0 ? (
             <div className="px-5 py-8 text-center text-sm text-gray-400">Nenhum consumível cadastrado.</div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+              {/* Cards mobile */}
+              <div className="md:hidden divide-y divide-gray-100">
+                {grupos.map(({ cat, itens }) => (
+                  <Fragment key={cat}>
+                    {grupos.length > 1 && (
+                      <div className="bg-gray-50/70 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wide text-[#8a6e36]">
+                        {CATEGORIA_LABEL[cat] ?? cat}
+                      </div>
+                    )}
+                    {itens.map(c => {
+                      const baixo = precisaRepor(c)
+                      const dias  = c.proxima_validade ? diasAte(c.proxima_validade) : null
+                      const aberto = abertoReservas === c.id
+                      return (
+                        <div key={c.id} className={`p-4 space-y-2.5 ${c.ativo ? '' : 'opacity-50'}`}>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-semibold text-[#19202d] text-sm">{c.nome}{!c.ativo && ' (inativo)'}</p>
+                              <p className="text-[11px] text-gray-400">
+                                {c.testes.length > 0
+                                  ? `Usado em: ${c.testes.map(t => t.nome).join(', ')}`
+                                  : c.categoria === 'teste_rapido' ? 'Sem teste vinculado' : c.unidade}
+                              </p>
+                            </div>
+                            <button onClick={() => setEditando(c)} className="text-xs font-semibold px-2.5 py-1 rounded-lg border border-gray-200 text-gray-600 shrink-0">✏️</button>
+                          </div>
+
+                          {c.pendente > 0 && (
+                            <p className="text-[11px] text-red-600">
+                              {c.pendente} {c.unidade} saíram sem estoque — o custo é acertado na próxima compra
+                            </p>
+                          )}
+
+                          <div className="grid grid-cols-3 gap-2 bg-gray-50 rounded-xl px-3 py-2 text-xs">
+                            <div>
+                              <span className="block text-[10px] uppercase text-gray-400 font-semibold">Estoque</span>
+                              <span className={`font-semibold ${c.estoque < 0 ? 'text-red-600' : 'text-gray-700'}`}>{c.estoque}</span>{' '}
+                              <span className="text-[10px] text-gray-400">{c.unidade}</span>
+                            </div>
+                            <div>
+                              <span className="block text-[10px] uppercase text-gray-400 font-semibold">Agendados</span>
+                              {c.reservado > 0 ? (
+                                <button onClick={() => setAbertoReservas(aberto ? null : c.id)}
+                                  className="text-[#8a6e36] font-semibold hover:underline">
+                                  {c.reservado} {aberto ? '▴' : '▾'}
+                                </button>
+                              ) : <span className="text-gray-300">—</span>}
+                            </div>
+                            <div>
+                              <span className="block text-[10px] uppercase text-gray-400 font-semibold">Disponível</span>
+                              <span className={`font-bold ${c.disponivel < 0 ? 'text-red-600' : baixo ? 'text-orange-600' : 'text-[#19202d]'}`}>
+                                {c.disponivel}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 text-xs text-gray-500 flex-wrap">
+                            <span>
+                              Valor: <strong className="text-gray-700">{brl(c.valor_estoque)}</strong>
+                              {c.custo_atual !== null && <span className="text-gray-400"> ({brl(c.custo_atual)}/{c.unidade})</span>}
+                            </span>
+                            {c.proxima_validade && (
+                              <span className={dias !== null && dias < 0 ? 'text-red-600 font-semibold' : dias !== null && dias <= 30 ? 'text-amber-600 font-semibold' : 'text-gray-500'}>
+                                Val.: {fmtData(c.proxima_validade)}
+                              </span>
+                            )}
+                          </div>
+
+                          {aberto && (
+                            <div className="bg-amber-50/60 border border-amber-100 rounded-lg p-2.5">
+                              <p className="text-[11px] font-semibold text-gray-500 mb-1.5">Agendamentos sem laudo:</p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {c.reservas.map(r => (
+                                  <a key={r.agendamento_id} href={`/admin/agenda?data=${r.data_hora.slice(0, 10)}&abrir=${r.agendamento_id}`}
+                                    className="text-[11px] bg-white border border-gray-200 rounded-full px-2.5 py-0.5 text-gray-700">
+                                    {fmtDataHora(r.data_hora)} · {r.pet_nome}
+                                  </a>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {c.ativo && (
+                            <div className="flex gap-2 pt-0.5">
+                              <button onClick={() => novaCompra(c)} className="flex-1 text-xs font-semibold py-2 rounded-lg bg-[#8a6e36] text-white">+ Compra</button>
+                              <button onClick={() => setBaixando(c)} className="flex-1 text-xs font-semibold py-2 rounded-lg border border-gray-200 text-gray-600">Baixa</button>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </Fragment>
+                ))}
+              </div>
+
+              {/* Tabela desktop */}
+              <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
                   <tr>
@@ -416,7 +511,8 @@ export default function EstoquePage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </section>
       ) : aba === 'compras' ? (

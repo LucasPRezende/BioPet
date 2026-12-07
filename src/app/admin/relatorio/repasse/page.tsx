@@ -82,11 +82,35 @@ function RelatorioRepasseContent() {
   const router = useRouter()
 
   const hoje = new Date()
-  const inicioDefault = new Date(hoje.getFullYear(), hoje.getMonth(), 1).toLocaleDateString('en-CA')
-  const fimDefault = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).toLocaleDateString('en-CA')
+  const mesParam = searchParams.get('mes')
+  const anoParam = searchParams.get('ano')
+  const refAno = anoParam ? Number(anoParam) : hoje.getFullYear()
+  const refMes = mesParam ? Number(mesParam) - 1 : hoje.getMonth()
+  const inicioDefault = new Date(refAno, refMes, 1).toLocaleDateString('en-CA')
+  const fimDefault = new Date(refAno, refMes + 1, 0).toLocaleDateString('en-CA')
 
   const inicio = searchParams.get('inicio') ?? inicioDefault
   const fim = searchParams.get('fim') ?? fimDefault
+  const mesInputValue = inicio.slice(0, 7)
+
+  function mudarMes(anoMes: string) {
+    if (!/^\d{4}-\d{2}$/.test(anoMes)) return
+    const [a, m] = anoMes.split('-').map(Number)
+    const novoInicio = new Date(a, m - 1, 1).toLocaleDateString('en-CA')
+    const novoFim = new Date(a, m, 0).toLocaleDateString('en-CA')
+    const params = new URLSearchParams()
+    params.set('inicio', novoInicio)
+    params.set('fim', novoFim)
+    if (selecionada !== 'todas') params.set('clinica', selecionada)
+    router.replace(`/admin/relatorio/repasse?${params.toString()}`)
+  }
+
+  function deslocarMes(delta: number) {
+    const base = new Date(`${inicio.slice(0, 7)}-15T12:00:00`)
+    base.setMonth(base.getMonth() + delta)
+    const ym = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}`
+    mudarMes(ym)
+  }
 
   const [clinicas, setClinicas] = useState<ClinicaRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -144,6 +168,31 @@ function RelatorioRepasseContent() {
             ← Voltar ao Dashboard
           </button>
           <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center bg-white border rounded-lg overflow-hidden">
+              <button
+                type="button"
+                onClick={() => deslocarMes(-1)}
+                title="Mês anterior"
+                className="px-2.5 py-2 text-sm text-gray-600 hover:bg-gray-50 transition"
+              >
+                ‹
+              </button>
+              <input
+                type="month"
+                value={mesInputValue}
+                onChange={e => mudarMes(e.target.value)}
+                aria-label="Mês de referência"
+                className="px-2 py-1.5 text-sm text-[#19202d] focus:outline-none border-x border-gray-100"
+              />
+              <button
+                type="button"
+                onClick={() => deslocarMes(1)}
+                title="Próximo mês"
+                className="px-2.5 py-2 text-sm text-gray-600 hover:bg-gray-50 transition"
+              >
+                ›
+              </button>
+            </div>
             <select
               value={selecionada}
               onChange={e => setSelecionada(e.target.value)}

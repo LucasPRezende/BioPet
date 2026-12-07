@@ -1,7 +1,7 @@
 import 'server-only'
 import fs from 'fs'
 import path from 'path'
-import { launchBrowser } from './chromium'
+import { launchBrowser, configureSafePdfPage } from './chromium'
 
 export interface BioquimicaExame {
   codigo:    string
@@ -94,12 +94,12 @@ function buildExamRow(r: BioquimicaExame): string {
           <div class="${dotCls}" style="left:${pct.toFixed(1)}%"></div>
         </div>
         <div class="range-labels">
-          <span>${r.valor_min}</span>
-          <span>${r.valor_max} ${esc(r.unidade)}</span>
+          <span>${esc(String(r.valor_min ?? ''))}</span>
+          <span>${esc(String(r.valor_max ?? ''))} ${esc(r.unidade)}</span>
         </div>
       </div>`
-    minTd = String(r.valor_min)
-    maxTd = String(r.valor_max)
+    minTd = esc(String(r.valor_min ?? ''))
+    maxTd = esc(String(r.valor_max ?? ''))
   }
 
   return `<tr>
@@ -209,6 +209,7 @@ export async function renderizarPdf(html: string): Promise<Buffer> {
   const browser = await launchBrowser()
   try {
     const page = await browser.newPage()
+    await configureSafePdfPage(page)
     await page.setViewport({ width: 1240, height: 1754, deviceScaleFactor: 2 })
     await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30_000 })
     const pdf = await page.pdf({

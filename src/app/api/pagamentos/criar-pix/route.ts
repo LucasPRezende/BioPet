@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
-import { isPixTokenValido } from '@/lib/pix-token'
+import {
+  isPixTokenValido,
+  calcularExpiracaoPix,
+  gerarPixIdempotencyKey,
+} from '@/lib/pix-token'
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null)
@@ -24,11 +28,17 @@ export async function POST(request: NextRequest) {
 
   const { data: ag } = await supabase
     .from('agendamentos')
-    .select('id, tipo_exame, valor, data_hora, status_pagamento, forma_pagamento, entrega_pagamento, pets(nome), tutores(nome, cpf)')
+    .select('id, status, tipo_exame, valor, data_hora, status_pagamento, forma_pagamento, entrega_pagamento, pets(nome), tutores(nome, cpf)')
     .eq('pix_token', String(pix_token))
     .single()
 
   if (!ag) return NextResponse.json({ error: 'Link de pagamento inválido.' }, { status: 404 })
+  if (ag.status === 'cancelado' || ag.status === 'faltou') {
+    return NextResponse.json(
+      { error: 'Este agendamento foi cancelado ou encerrado e não aceita pagamento.' },
+      { status: 400 },
+    )
+  }
   if (ag.status_pagamento === 'pago') return NextResponse.json({ error: 'Pagamento já confirmado.' }, { status: 400 })
 
   // Valida forma de pagamento e entrega
@@ -63,12 +73,13 @@ export async function POST(request: NextRequest) {
   // Invariante (Fase 2): ag.valor == soma(agendamento_exames.valor).
   const valor = Number(ag.valor) || 0
 
-  const agDate    = new Date(ag.data_hora)
-  const now       = new Date()
-  const expiresAt = agDate > now ? agDate : new Date(now.getTime() + 24 * 60 * 60 * 1000)
-  const dateOfExpiration = expiresAt.toISOString().slice(0, 19) + '.000-03:00'
-
-  const idempotencyKey = `biopet-pix-${ag.id}-${cpfClean.slice(-4)}-${Date.now()}`
+  const dateOfExpiration = calcularExpiracaoPix(ag.data_hora)
+  const idempotencyKey   = gerarPixIdempotencyKey(ag.id, cpfClean, valor)
+  const appUrl           = (
+    process.env.NEXT_PUBLIC_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    'https://biopetvet.com'
+  ).replace(/\/+$/, '')
 
   const headers: Record<string, string> = {
     'Authorization':    `Bearer ${(process.env.MP_ACCESS_TOKEN ?? '').trim()}`,
@@ -106,7 +117,7 @@ export async function POST(request: NextRequest) {
       },
       description:        `BioPet — ${ag.tipo_exame} — ${petNome ?? ''}`,
       external_reference: `biopet-agendamento-${ag.id}`,
-      notification_url:   `${process.env.NEXT_PUBLIC_URL}/api/pagamentos/webhook`,
+      notification_url:   `${appUrl}/api/pagamentos/webhook`,
       date_of_expiration: dateOfExpiration,
     }),
   })

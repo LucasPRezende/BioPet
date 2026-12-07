@@ -12,6 +12,7 @@ import type { FormaPagamento } from '@/lib/pricing'
 import { raioXPrecisaAtendente, type ItemRaioX } from '@/lib/agente/raiox'
 import { exameBloqueado } from '@/lib/agente/exames-guard'
 import { isHorarioEspecial } from '@/lib/feriados'
+import { ehGratuito, ERRO_GRATUIDADE } from '@/lib/gratuidade'
 
 type ExameAgente = ItemRaioX
 
@@ -121,6 +122,15 @@ export async function POST(request: NextRequest) {
     )
   }
 
+  // A IA nunca concede gratuidade. Antes, forma_pagamento 'gratuito' era gravada
+  // como veio e o recalcularTotal zerava o valor do agendamento.
+  if (ehGratuito(forma_pagamento)) {
+    return NextResponse.json(
+      { error: 'precisa_atendente', mensagem: `${ERRO_GRATUIDADE} Use transferir_humano.` },
+      { status: 422 },
+    )
+  }
+
   // pet_id é obrigatório e TEM que existir de verdade — não confia num "0"
   // ou id chutado. Já aconteceu de cadastrar_pet e agendar serem chamados na
   // mesma rodada (antes do id real do pet voltar), a IA usar pet_id:0 como
@@ -196,7 +206,9 @@ export async function POST(request: NextRequest) {
   const duracoes = await resolverDuracoes(listaExames.map(e => e.tipo_exame))
   const entrada: ExameInput[] = listaExames.map(e => ({
     tipo_exame:      e.tipo_exame,
-    duracao_minutos: e.duracao_minutos ?? duracoes.get(e.tipo_exame) ?? 30,
+    // Só a tabela: se a IA mandar 15 min num exame de 60, o horário especial
+    // (passar das 17h) e o conflito seriam calculados errado.
+    duracao_minutos: duracoes.get(e.tipo_exame) ?? 30,
     valor:           0, // recalculado por precificarExames
     descricao:       e.descricao ?? null,
   }))

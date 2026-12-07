@@ -5,6 +5,8 @@ import { gerarFeriadosPorAno, isHorarioEspecial } from '@/lib/feriados'
 import { calcularElegibilidadeRevisao, dentroJanelaComercial } from '@/lib/revisao-elegibilidade'
 import { normalizeTelefone } from '@/lib/telefone'
 import { verificarConflito } from '@/lib/agendamento-helpers'
+import { escolherConfigRevisao, contarRevisoesDoTipo, duracaoDoTipo } from '@/lib/revisao-tipos'
+import { ehGratuito, ERRO_GRATUIDADE } from '@/lib/gratuidade'
 
 /**
  * Cria uma REVISÃO (reavaliação de um exame já feito, pedida pelo veterinário)
@@ -21,7 +23,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null)
   const {
     agendamento_original_id, data_hora, laudo_solicitado,
-    forma_pagamento, veterinario_id, observacoes, telefone,
+    forma_pagamento, veterinario_id, observacoes, telefone, tipo_exame_revisao,
   } = body ?? {}
   const laudoSolicitado = !!laudo_solicitado
 
@@ -30,6 +32,10 @@ export async function POST(request: NextRequest) {
       { error: 'agendamento_original_id, data_hora e telefone são obrigatórios.' },
       { status: 400 },
     )
+  }
+  // A IA nunca concede gratuidade; a revisão sem custo já sai gratuita pela revisao_config.
+  if (ehGratuito(forma_pagamento)) {
+    return NextResponse.json({ error: 'precisa_atendente', mensagem: `${ERRO_GRATUIDADE} Use transferir_humano.` }, { status: 422 })
   }
 
   const { data: original, error: errOrig } = await supabase
@@ -84,25 +90,31 @@ export async function POST(request: NextRequest) {
       { status: 500 },
     )
   }
-  const config = tiposNoAgendamento
-    .map((t: string) => (configs ?? []).find(c => c.tipo_exame === t))
-    .find(Boolean) ?? null
-
-  if (!config) {
+  const escolha = escolherConfigRevisao(original.tipo_exame, configs ?? [], tipo_exame_revisao)
+  if (!escolha.ok) {
     return NextResponse.json(
-      { error: `O exame "${original.tipo_exame}" não permite revisão.`, precisa_atendente: true },
+      { error: escolha.erro, precisa_atendente: true },
       { status: 422 },
     )
   }
+  const config = escolha.config
 
-  const { count: revisoesAtivas } = await supabase
+  // Limite por exame revisado: revisar a ultra não consome a revisão do outro exame.
+  const { data: revisoesExistentes, error: revisoesError } = await supabase
     .from('agendamentos')
-    .select('id', { count: 'exact', head: true })
+    .select('tipo_exame')
     .eq('agendamento_original_id', agendamento_original_id)
     .eq('is_revisao', true)
     .in('status', ['agendado', 'em atendimento', 'concluído'])
+  if (revisoesError) {
+    return NextResponse.json(
+      { erro: true, mensagem: 'Falha ao consultar revisões existentes. Tente novamente em instantes.' },
+      { status: 500 },
+    )
+  }
+  const revisoesAtivas = contarRevisoesDoTipo(revisoesExistentes ?? [], config.tipo_exame)
 
-  const eleg = calcularElegibilidadeRevisao(original.data_hora, config, revisoesAtivas ?? 0)
+  const eleg = calcularElegibilidadeRevisao(original.data_hora, config, revisoesAtivas)
   if (!eleg.prazo_ok) {
     return NextResponse.json({
       error: `Prazo de revisão expirado em ${eleg.prazo_limite.toLocaleDateString('pt-BR')}.`,
@@ -137,7 +149,8 @@ export async function POST(request: NextRequest) {
   const horarioMap = Object.fromEntries((horarioRows ?? []).map(r => [r.key, r.value]))
   const horarioInicio = horarioMap['horario_especial_inicio'] ?? '08:00'
   const horarioFim = horarioMap['horario_especial_fim'] ?? '17:00'
-  const duracao = original.duracao_minutos ?? 30
+  // Duração só do exame revisado (o original pode somar vários exames).
+  const duracao = await duracaoDoTipo(config.tipo_exame)
 
   // Horário especial (fim de semana, feriado ou fora do comercial) agora
   // exige atendente — a equipe nem sempre está disponível nesses horários,
@@ -195,7 +208,7 @@ export async function POST(request: NextRequest) {
     .insert({
       tutor_id: original.tutor_id,
       pet_id: original.pet_id,
-      tipo_exame: original.tipo_exame,
+      tipo_exame: config.tipo_exame,
       data_hora,
       duracao_minutos: duracao,
       valor: valorTotal > 0 ? valorTotal : null,
@@ -221,7 +234,7 @@ export async function POST(request: NextRequest) {
       nome_tutor: tutorOriginal?.nome ?? null,
       motivo: 'agendamento',
       tipo_evento: 'agendamento',
-      mensagem_cliente: `Revisão de ${original.tipo_exame}${valorTotal === 0 ? ' (gratuita)' : ''} • via assistente (WhatsApp)`,
+      mensagem_cliente: `Revisão de ${config.tipo_exame}${valorTotal === 0 ? ' (gratuita)' : ''} • via assistente (WhatsApp)`,
       agendamento_id: revisao.id,
     })
   } catch {

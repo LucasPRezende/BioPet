@@ -15,12 +15,15 @@ import {
   insertPcrs,
   precificarExames,
   resolverComissoes,
+  resolverDuracoesExames,
+  CatalogoInvalidoError,
   type ExameInput,
   type BioquimicaInput,
   type TesteRapidoInput,
   type PcrInput,
 } from '@/lib/agendamento-helpers'
 import { formaEfetiva } from '@/lib/pricing'
+import { ehGratuito, ERRO_GRATUIDADE } from '@/lib/gratuidade'
 
 const DIAS_PT = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado']
 
@@ -98,18 +101,101 @@ export async function POST(request: NextRequest) {
   if (!pet_id && !pet_nome) {
     return NextResponse.json({ error: 'Informe o pet (pet_id ou pet_nome).' }, { status: 400 })
   }
+  // Clínica nunca é admin: gratuidade e desconto são exclusivos da equipe BioPet.
+  if (ehGratuito(forma_pagamento)) {
+    return NextResponse.json({ error: ERRO_GRATUIDADE }, { status: 403 })
+  }
+  if (examesArr.some(e => Number(e.desconto ?? 0) !== 0)) {
+    return NextResponse.json({ error: 'Clínicas parceiras não podem aplicar desconto.' }, { status: 403 })
+  }
 
-  // Verifica permissão de cada exame
+  const bioRaw    = Array.isArray(bioquimica_selecionados) ? bioquimica_selecionados as BioquimicaInput[] : []
+  const testesRaw = Array.isArray(testes_rapidos_selecionados) ? testes_rapidos_selecionados as TesteRapidoInput[] : []
+  const pcrsRaw   = Array.isArray(pcr_selecionados) ? pcr_selecionados as PcrInput[] : []
+
+  if (examesArr.some(e => e.tipo_exame === 'Bioquímica') && bioRaw.length === 0) {
+    return NextResponse.json({ error: 'Selecione ao menos um sub-exame de Bioquímica.' }, { status: 400 })
+  }
+  if (examesArr.some(e => e.tipo_exame === 'Teste Rápido') && testesRaw.length === 0) {
+    return NextResponse.json({ error: 'Selecione ao menos um Teste Rápido.' }, { status: 400 })
+  }
+  if (examesArr.some(e => e.tipo_exame === 'PCR') && pcrsRaw.length === 0) {
+    return NextResponse.json({ error: 'Selecione ao menos um PCR.' }, { status: 400 })
+  }
+
+  // Verifica permissão de todos os exames solicitados em uma única consulta
+  const tiposUnicos = Array.from(new Set(examesArr.map(e => e.tipo_exame)))
+  const { data: permRows, error: errPerm } = await supabase
+    .from('clinica_exames_permitidos')
+    .select('tipo_exame, clinica_id')
+    .eq('clinica_id', session.clinicaId)
+    .in('tipo_exame', tiposUnicos)
+  if (errPerm) return NextResponse.json({ error: errPerm.message }, { status: 500 })
+
+  const permitidos = new Set(
+    (permRows ?? [])
+      .filter((r: { tipo_exame: string; clinica_id?: number }) => r.clinica_id == null || Number(r.clinica_id) === Number(session.clinicaId))
+      .map((r: { tipo_exame: string }) => r.tipo_exame),
+  )
   for (const ex of examesArr) {
-    const { data: permCheck } = await supabase
-      .from('clinica_exames_permitidos')
-      .select('id')
-      .eq('clinica_id', session.clinicaId)
-      .eq('tipo_exame', ex.tipo_exame)
-      .maybeSingle()
-    if (!permCheck) {
+    if (!permitidos.has(ex.tipo_exame)) {
       return NextResponse.json({ error: `Exame "${ex.tipo_exame}" não disponível para sua clínica.` }, { status: 403 })
     }
+  }
+
+  // Valida posse do veterinário antes de gravar qualquer registro (fecha IDOR de referência)
+  let vetIdFinal: number | null = null
+  let vetNome = 'Não informado'
+  if (veterinario_id !== undefined && veterinario_id !== null && veterinario_id !== '') {
+    const vetNum = Number(veterinario_id)
+    if (!Number.isInteger(vetNum) || vetNum <= 0) {
+      return NextResponse.json({ error: 'Veterinário inválido.' }, { status: 400 })
+    }
+    const { data: vet, error: errVet } = await supabase
+      .from('veterinarios')
+      .select('id, nome, clinica_id')
+      .eq('id', vetNum)
+      .eq('clinica_id', session.clinicaId)
+      .maybeSingle()
+    if (errVet) return NextResponse.json({ error: errVet.message }, { status: 500 })
+    if (!vet || Number(vet.clinica_id) !== Number(session.clinicaId)) {
+      return NextResponse.json({ error: 'Veterinário não pertence à sua clínica.' }, { status: 403 })
+    }
+    vetIdFinal = vet.id
+    vetNome    = vet.nome
+  }
+
+  // Resolve catálogo de sub-exames e durações oficiais ANTES de criar tutor/pet ou checar conflito.
+  // Preço e comissão de cada item vêm do catálogo no banco, nunca do corpo da requisição.
+  let bioPayload: BioquimicaInput[]
+  let testePayload: TesteRapidoInput[]
+  let pcrPayload: PcrInput[]
+  let examesComDuracao: ExameInput[]
+  try {
+    const resolvidos = await resolverComissoes(bioRaw, testesRaw, {
+      pcrs: pcrsRaw, validarExistencia: true, exigirAtivo: true,
+    })
+    bioPayload       = resolvidos.bio
+    testePayload     = resolvidos.testes
+    pcrPayload       = resolvidos.pcrs
+    examesComDuracao = await resolverDuracoesExames(examesArr.map(e => ({ ...e, desconto: 0 })))
+  } catch (e) {
+    if (e instanceof CatalogoInvalidoError) {
+      return NextResponse.json({ error: e.message }, { status: 400 })
+    }
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Erro ao validar exames.' }, { status: 500 })
+  }
+
+  // Verifica conflito de horário usando a duração oficial da tabela (nunca a do cliente)
+  const totalDuracao = examesComDuracao.reduce((sum, e) => sum + e.duracao_minutos, 0)
+  let conflito: number | null
+  try {
+    conflito = await verificarConflito(data_hora, totalDuracao)
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Erro ao verificar disponibilidade.' }, { status: 500 })
+  }
+  if (conflito) {
+    return NextResponse.json({ error: 'Já existe um agendamento neste horário.' }, { status: 409 })
   }
 
   const { data: clinica } = await supabase
@@ -153,31 +239,22 @@ export async function POST(request: NextRequest) {
     petNomeFinal = novoPet.nome
   }
 
-  // 3. Verifica conflito de horário
-  const totalDuracao = examesArr.reduce((sum, e) => sum + e.duracao_minutos, 0)
-  const conflito = await verificarConflito(data_hora, totalDuracao)
-  if (conflito) {
-    return NextResponse.json({ error: 'Já existe um agendamento neste horário.' }, { status: 409 })
+  // 3. Recalcula os preços no backend (fonte de verdade) e cria o agendamento
+  let examesPrecificados: ExameInput[]
+  try {
+    examesPrecificados = await precificarExames(examesComDuracao, {
+      forma:            formaEfetiva(pagamento_responsavel, forma_pagamento),
+      gratuito:         false,
+      bio:              bioPayload,
+      testesRapidos:    testePayload,
+      pcrs:             pcrPayload,
+      dataHora:         data_hora,
+      encaixe:          false,
+      pagamentoClinica: pagamento_responsavel === 'clinica',
+    })
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Erro ao precificar exames.' }, { status: 500 })
   }
-
-  // 4. Recalcula os preços no backend (fonte de verdade) e cria o agendamento
-  // A comissão de cada item vem do catálogo no banco, nunca do corpo da requisição.
-  const { bio: bioPayload, testes: testePayload, pcrs: pcrPayload } = await resolverComissoes(
-    Array.isArray(bioquimica_selecionados) ? bioquimica_selecionados as BioquimicaInput[] : [],
-    Array.isArray(testes_rapidos_selecionados) ? testes_rapidos_selecionados as TesteRapidoInput[] : [],
-    { gratuito: (forma_pagamento ?? '').toLowerCase() === 'gratuito',
-      pcrs: Array.isArray(pcr_selecionados) ? pcr_selecionados as PcrInput[] : [] },
-  )
-  const examesPrecificados = await precificarExames(examesArr, {
-    forma:           formaEfetiva(pagamento_responsavel, forma_pagamento),
-    gratuito:        (forma_pagamento ?? '').toLowerCase() === 'gratuito',
-    bio:             bioPayload,
-    testesRapidos:   testePayload,
-    pcrs:            pcrPayload,
-    dataHora:        data_hora,
-    encaixe:         false,
-    pagamentoClinica: pagamento_responsavel === 'clinica',
-  })
   const tipoExameLabel = examesPrecificados.map(e => e.tipo_exame).join(', ')
   const valorTotal     = examesPrecificados.reduce((sum, e) => sum + (e.valor ?? 0), 0)
 
@@ -186,7 +263,7 @@ export async function POST(request: NextRequest) {
   // devida a esta clínica (automático, sem precisar escolher — é a mesma
   // clínica que está logada).
   const comissaoClinicaId = clinicaQueRecebeComissao({
-    tipos:                examesArr.map(e => e.tipo_exame),
+    tipos:                examesComDuracao.map(e => e.tipo_exame),
     pagamentoResponsavel: pagamento_responsavel,
     clinicaId:            session.clinicaId,
     tabela:               await carregarComissoes(),
@@ -203,7 +280,7 @@ export async function POST(request: NextRequest) {
       valor:                 valorTotal > 0 ? valorTotal : null,
       forma_pagamento:       forma_pagamento ?? 'a confirmar',
       entrega_pagamento:     entrega_pagamento ?? 'link',
-      veterinario_id:        veterinario_id ? Number(veterinario_id) : null,
+      veterinario_id:        vetIdFinal,
       observacoes:           observacoes ?? null,
       sedacao_necessaria:    sedacao_necessaria ?? false,
       pet_internado:         pet_internado ?? false,
@@ -219,17 +296,15 @@ export async function POST(request: NextRequest) {
 
   if (errAg) return NextResponse.json({ error: errAg.message }, { status: 500 })
 
-  // 5. Insere exames (já precificados pelo backend) e sub-exames de bioquímica
-  await insertExames(agendamento.id, examesPrecificados)
-  await insertBioquimica(agendamento.id, bioPayload)
-  await insertTestesRapidos(agendamento.id, testePayload)
-  await insertPcrs(agendamento.id, pcrPayload)
-
-  // 6. Nome do vet
-  let vetNome = 'Não informado'
-  if (veterinario_id) {
-    const { data: vet } = await supabase.from('veterinarios').select('nome').eq('id', veterinario_id).single()
-    if (vet) vetNome = vet.nome
+  // 4. Insere exames (já precificados pelo backend) e sub-exames (bioquímica/testes rápidos/PCR).
+  // O nome do vet já foi resolvido na validação de posse, lá em cima.
+  try {
+    await insertExames(agendamento.id, examesPrecificados)
+    await insertBioquimica(agendamento.id, bioPayload)
+    await insertTestesRapidos(agendamento.id, testePayload)
+    await insertPcrs(agendamento.id, pcrPayload)
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Erro ao gravar itens do agendamento.' }, { status: 500 })
   }
 
   // 7. Notificação

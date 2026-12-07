@@ -22,3 +22,7 @@
 # Hooks de git versionados (git config core.hooksPath scripts/hooks)
 !hooks/
 !hooks/*
+
+# Rotinas de backup 3-2-1 versionadas (sem segredos; leem /etc/biopet/backup.env)
+!backup/
+!backup/*

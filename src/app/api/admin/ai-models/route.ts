@@ -7,9 +7,10 @@ export async function GET(request: NextRequest) {
   if (!cookie) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 })
   const session = await parseSystemSession(cookie)
   if (!session) return NextResponse.json({ error: 'Sessão inválida.' }, { status: 401 })
+  if (session.role !== 'admin') return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 })
 
-  const apiKey = request.nextUrl.searchParams.get('key')
-  if (!apiKey) return NextResponse.json({ error: 'Parâmetro key obrigatório.' }, { status: 400 })
+  const apiKey = request.headers.get('x-api-key')?.trim() || request.nextUrl.searchParams.get('key')?.trim()
+  if (!apiKey) return NextResponse.json({ error: 'Chave de API obrigatória.' }, { status: 400 })
 
   const genAI = new GoogleGenerativeAI(apiKey)
 

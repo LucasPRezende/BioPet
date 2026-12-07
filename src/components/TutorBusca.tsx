@@ -5,7 +5,17 @@ import { ESPECIES } from '@/lib/especies'
 import { normalizeTelefone } from '@/lib/telefone'
 import TelefoneInput from '@/components/TelefoneInput'
 
-const SEXOS = ['Macho', 'Fêmea', 'Não informado']
+const SEXOS = [
+  { value: 'macho', label: 'Macho' },
+  { value: 'femea', label: 'Fêmea' },
+]
+const TEMPERAMENTOS = [
+  { value: 'docil',   label: 'Dócil' },
+  { value: 'manso',   label: 'Manso' },
+  { value: 'medroso', label: 'Medroso' },
+  { value: 'reativo', label: 'Reativo' },
+  { value: 'bravo',   label: 'Bravo' },
+]
 
 function formatCPF(v: string): string {
   const d = v.replace(/\D/g, '').slice(0, 11)
@@ -403,7 +413,7 @@ export default function TutorBusca({ selectedPetNome, onTutorChange, onPetSelect
               <div className="grid grid-cols-2 gap-2">
                 <select value={petSexo} onChange={e => setPetSexo(e.target.value)} className={SM}>
                   <option value="">Sexo</option>
-                  {SEXOS.map(s => <option key={s}>{s}</option>)}
+                  {SEXOS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </select>
                 <div>
                   <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-1">Nascimento</label>
@@ -417,10 +427,7 @@ export default function TutorBusca({ selectedPetNome, onTutorChange, onPetSelect
                   placeholder="Pelagem (ex: Dourada)" className={SM} />
                 <select value={petTemperamento} onChange={e => setPetTemperamento(e.target.value)} className={SM}>
                   <option value="">Temperamento</option>
-                  <option value="manso">Manso</option>
-                  <option value="medroso">Medroso</option>
-                  <option value="reativo">Reativo</option>
-                  <option value="bravo">Bravo</option>
+                  {TEMPERAMENTOS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </select>
               </div>
 

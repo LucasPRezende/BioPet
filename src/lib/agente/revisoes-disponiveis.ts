@@ -10,6 +10,7 @@ import { calcularElegibilidadeRevisao, dentroJanelaComercial } from '@/lib/revis
 import { gerarFeriadosPorAno } from '@/lib/feriados'
 import { agoraLocalISO } from '@/lib/agendamento-helpers'
 import { STATUS_MEUS_AGENDAMENTOS } from '@/lib/agente/janela-agendamentos'
+import { configsElegiveis, contarRevisoesDoTipo } from '@/lib/revisao-tipos'
 
 export interface RevisaoDisponivel {
   agendamento_original_id: number
@@ -49,9 +50,8 @@ export async function buscarRevisoesDisponiveis(petIds: number[]): Promise<Revis
     .from('revisao_config')
     .select('tipo_exame, prazo_dias, max_revisoes')
     .eq('permite_revisao', true)
-  const tiposPermitidos = (configs ?? []).map(c => c.tipo_exame)
-  if (tiposPermitidos.length === 0) return []
-  const configMap = Object.fromEntries((configs ?? []).map(c => [c.tipo_exame, c]))
+  if ((configs ?? []).length === 0) return []
+  const configsPermitidos = (configs ?? []).map(c => ({ ...c, permite_revisao: true as const }))
 
   const { data: ags } = await supabase
     .from('agendamentos')
@@ -61,14 +61,11 @@ export async function buscarRevisoesDisponiveis(petIds: number[]): Promise<Revis
     .order('data_hora', { ascending: false })
     .limit(20)
 
-  const getTipoPermitido = (tipoExame: string): string | null =>
-    tipoExame.split(',').map((t: string) => t.trim()).find((t: string) => tiposPermitidos.includes(t)) ?? null
-
   // Não exige status 'concluído' — o laudo costuma sair depois do exame, e o
   // tutor pode querer marcar a revisão nesse meio-tempo. Só exclui o que não
   // aconteceu de fato (faltou/cancelado) ou ainda vai acontecer (data futura).
   const elegiveis = (ags ?? []).filter(ag =>
-    getTipoPermitido(ag.tipo_exame) !== null &&
+    configsElegiveis(ag.tipo_exame, configsPermitidos).length > 0 &&
     ag.status !== 'cancelado' && ag.status !== 'faltou' &&
     exameJaAconteceu(ag.data_hora),
   )
@@ -77,14 +74,15 @@ export async function buscarRevisoesDisponiveis(petIds: number[]): Promise<Revis
   const agIds = elegiveis.map(a => a.id)
   const { data: revisoesAtivas } = await supabase
     .from('agendamentos')
-    .select('agendamento_original_id')
+    .select('agendamento_original_id, tipo_exame')
     .in('agendamento_original_id', agIds)
     .eq('is_revisao', true)
     .in('status', ['agendado', 'em atendimento', 'concluído', 'faltou'])
 
-  const contador: Record<number, number> = {}
+  // Revisões ativas por original, contadas por tipo de exame revisado.
+  const revisoesPorOriginal: Record<number, { tipo_exame: string | null }[]> = {}
   for (const r of revisoesAtivas ?? []) {
-    if (r.agendamento_original_id) contador[r.agendamento_original_id] = (contador[r.agendamento_original_id] ?? 0) + 1
+    if (r.agendamento_original_id) (revisoesPorOriginal[r.agendamento_original_id] ??= []).push({ tipo_exame: r.tipo_exame })
   }
 
   // Janela comercial (feriados + expediente) para marcar a restrição de horário.
@@ -101,31 +99,32 @@ export async function buscarRevisoesDisponiveis(petIds: number[]): Promise<Revis
   const horarioInicio = horarioMap['horario_especial_inicio'] ?? '08:00'
   const horarioFim = horarioMap['horario_especial_fim'] ?? '17:00'
 
+  // Um item por exame revisável: "Raio-X, Ultrassom" vira só o Ultrassom (e dois
+  // exames revisáveis viram dois itens com o mesmo agendamento_original_id).
   return elegiveis
-    .map(ag => {
-      const config = configMap[getTipoPermitido(ag.tipo_exame)!]
-      const eleg = calcularElegibilidadeRevisao(ag.data_hora, config, contador[ag.id] ?? 0)
+    .flatMap(ag => {
       const pet = Array.isArray(ag.pets) ? (ag.pets as { nome: string }[])[0] : (ag.pets as { nome: string } | null)
       // Mesma semântica do painel admin: conta só o horário de INÍCIO do original.
       const originalComercial = dentroJanelaComercial(ag.data_hora, horarioInicio, horarioFim, feriados)
-      return {
-        agendamento_original_id: ag.id,
-        pet_nome: pet?.nome ?? null,
-        // Tipo já FILTRADO pela elegibilidade (não o texto bruto do
-        // agendamento) — um agendamento combinado tipo "Raio-X, Ultrassom
-        // Abdominal Total" só tem o Ultrassom elegível pra revisão; usar o
-        // texto bruto fazia a IA oferecer revisão gratuita do Raio-X também
-        // (achado 09/09/2026, confirmado de novo 01/10/2026 com Liliane/Akira).
-        tipo_exame: getTipoPermitido(ag.tipo_exame)!,
-        data_original: ag.data_hora,
-        prazo_limite: eleg.prazo_limite.toISOString().slice(0, 10),
-        prazo_dias: config.prazo_dias,
-        pode_agendar: eleg.pode_agendar,
-        horario_restrito: originalComercial,
-        restricao_horario: originalComercial
-          ? `exame original foi em horário comercial — a revisão SÓ pode ser agendada em horário comercial (seg–sex, começando entre ${horarioInicio} e ${horarioFim})`
-          : null,
-      }
+      return configsElegiveis(ag.tipo_exame, configsPermitidos).map(config => {
+        const eleg = calcularElegibilidadeRevisao(ag.data_hora, config, contarRevisoesDoTipo(revisoesPorOriginal[ag.id] ?? [], config.tipo_exame))
+        return {
+          agendamento_original_id: ag.id,
+          pet_nome: pet?.nome ?? null,
+          // Só o exame elegível, nunca o texto bruto do agendamento — senão a IA
+          // oferecia revisão gratuita do Raio-X também (achado 09/09/2026,
+          // confirmado de novo 01/10/2026 com Liliane/Akira).
+          tipo_exame: config.tipo_exame,
+          data_original: ag.data_hora,
+          prazo_limite: eleg.prazo_limite.toISOString().slice(0, 10),
+          prazo_dias: config.prazo_dias,
+          pode_agendar: eleg.pode_agendar,
+          horario_restrito: originalComercial,
+          restricao_horario: originalComercial
+            ? `exame original foi em horário comercial — a revisão SÓ pode ser agendada em horário comercial (seg–sex, começando entre ${horarioInicio} e ${horarioFim})`
+            : null,
+        }
+      })
     })
     .filter(r => r.pode_agendar)
 }
@@ -199,7 +198,7 @@ export async function montarInfoClienteNovo(telefone: string): Promise<string | 
     for (const r of revisoes) {
       linhas.push(
         `- ${r.pet_nome ?? 'pet'}: ${r.tipo_exame} feito em ${formatBr(r.data_original)} ` +
-          `(agendamento_original_id=${r.agendamento_original_id} para agendar_revisao; válida por ${r.prazo_dias} dias do exame original, a revisão precisa SER REALIZADA até ${r.prazo_limite} — não ofereça datas depois disso, confira na tabela CALENDÁRIO se a data que o cliente pediu é antes ou depois dessa)` +
+          `(agendamento_original_id=${r.agendamento_original_id} e tipo_exame_revisao="${r.tipo_exame}" para agendar_revisao; válida por ${r.prazo_dias} dias do exame original, a revisão precisa SER REALIZADA até ${r.prazo_limite} — não ofereça datas depois disso, confira na tabela CALENDÁRIO se a data que o cliente pediu é antes ou depois dessa)` +
           (r.horario_restrito
             ? ` — horario_restrito=true: ${r.restricao_horario}. Avise ANTES de perguntar a data e não ofereça fim de semana/feriado/noite/horário especial.`
             : ' — horario_restrito=false: SEM restrição de horário, pode agendar em horário especial normalmente.'),

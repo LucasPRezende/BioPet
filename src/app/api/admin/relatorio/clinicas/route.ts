@@ -15,10 +15,10 @@ export async function GET(request: NextRequest) {
   const inicio = params.get('inicio') ?? new Date().toLocaleDateString('en-CA')
   const fim    = params.get('fim')    ?? new Date().toLocaleDateString('en-CA')
 
-  const { data, error } = await supabase
+  const { data: rawData, error } = await supabase
     .from('agendamentos')
     .select(`
-      id, clinica_id, comissao_clinica_id, comissao_clinica_confirmada, comissao_clinica_em,
+      id, status, clinica_id, comissao_clinica_id, comissao_clinica_confirmada, comissao_clinica_em,
       valor, status_pagamento, forma_pagamento, tipo_exame, data_hora, pagamento_responsavel, repasse_confirmado, repasse_em,
       clinicas!agendamentos_clinica_id_fkey(nome),
       clinica_comissao:clinicas!agendamentos_comissao_clinica_id_fkey(nome),
@@ -29,12 +29,13 @@ export async function GET(request: NextRequest) {
       agendamento_exames(tipo_exame, comissao_clinica)
     `)
     .or('clinica_id.not.is.null,comissao_clinica_id.not.is.null')
-    .neq('status', 'cancelado')
+    .not('status', 'in', '("cancelado","faltou")')
     .gte('data_hora', `${inicio}T00:00:00`)
     .lte('data_hora', `${fim}T23:59:59`)
     .order('data_hora', { ascending: false })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  const data = (rawData ?? []).filter(r => r.status !== 'cancelado' && r.status !== 'faltou')
 
   // Agrupa por clínica
   const map: Record<number, {

@@ -42,14 +42,16 @@ export async function GET(request: NextRequest) {
     })
   }
 
-  // ── Dashboard (mês selecionado, só com vet atribuído) ─────────────────────
-  const { data: dashRows } = await supabase
+  // ── Dashboard (mês selecionado, só com vet atribuído, excluindo cancelados/faltas) ──
+  const { data: dashRowsRaw } = await supabase
     .from('agendamentos')
-    .select('vet_extracao_id, comissao_extracao')
+    .select('vet_extracao_id, comissao_extracao, status')
     .in('id', hemoIds)
+    .not('status', 'in', '("cancelado","faltou")')
     .gte('data_hora', mesInicio)
     .lt('data_hora', mesFim)
     .not('vet_extracao_id', 'is', null)
+  const dashRows = (dashRowsRaw ?? []).filter(r => r.status !== 'cancelado' && r.status !== 'faltou')
 
   // Busca nomes dos vets do dashboard
   const vetIds = Array.from(new Set((dashRows ?? []).map(r => r.vet_extracao_id as number)))
@@ -77,7 +79,7 @@ export async function GET(request: NextRequest) {
   const por_vet = Array.from(vetMap.entries()).map(([vet_id, v]) => ({ vet_id, ...v }))
     .sort((a, b) => b.comissao - a.comissao)
 
-  // ── Lista de extrações (filtrada por tab) ─────────────────────────────────
+  // ── Lista de extrações (filtrada por tab, excluindo cancelados/faltas) ────
   let q = supabase
     .from('agendamentos')
     .select(`
@@ -88,6 +90,7 @@ export async function GET(request: NextRequest) {
       veterinario_id
     `)
     .in('id', hemoIds)
+    .not('status', 'in', '("cancelado","faltou")')
     .order('data_hora', { ascending: false })
 
   if (tab === 'sem_vet') {
@@ -98,8 +101,9 @@ export async function GET(request: NextRequest) {
     q = q.not('vet_extracao_id', 'is', null).gte('data_hora', mesInicio).lt('data_hora', mesFim)
   }
 
-  const { data: extRows, error } = await q
+  const { data: extRowsRaw, error } = await q
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  const extRows = (extRowsRaw ?? []).filter(r => r.status !== 'cancelado' && r.status !== 'faltou')
 
   // Enriquece com nomes dos vets (responsável e extração)
   const allVetIds = Array.from(new Set([

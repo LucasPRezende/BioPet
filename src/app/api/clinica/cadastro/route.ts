@@ -8,9 +8,9 @@ import {
 } from '@/lib/clinica-auth'
 
 export async function POST(request: NextRequest) {
-  const { token, password } = await request.json()
+  const { token, password } = await request.json().catch(() => ({}))
 
-  if (!token || !password || password.length < 6) {
+  if (!token || !password || typeof password !== 'string' || password.length < 6) {
     return NextResponse.json(
       { error: 'Token inválido ou senha muito curta (mínimo 6 caracteres).' },
       { status: 400 },
@@ -39,8 +39,9 @@ export async function POST(request: NextRequest) {
 
   const { error: updateError } = await supabase
     .from('clinicas')
-    .update({ senha_hash, convite_aceito: true })
+    .update({ senha_hash, convite_aceito: true, token_convite: null })
     .eq('id', clinica.id)
+    .eq('convite_aceito', false)
 
   if (updateError) {
     return NextResponse.json({ error: updateError.message }, { status: 500 })

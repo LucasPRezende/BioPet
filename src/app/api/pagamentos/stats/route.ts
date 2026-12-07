@@ -7,6 +7,7 @@ export async function GET(request: NextRequest) {
   if (!cookie) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 })
   const session = await parseSystemSession(cookie)
   if (!session) return NextResponse.json({ error: 'Sessão inválida.' }, { status: 401 })
+  if (session.role !== 'admin') return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 })
 
   const params = request.nextUrl.searchParams
   const inicio = params.get('inicio') ?? new Date().toLocaleDateString('en-CA')
@@ -15,22 +16,24 @@ export async function GET(request: NextRequest) {
 
   const { data: rows } = await supabase
     .from('agendamentos')
-    .select('valor, status_pagamento, pagamento_responsavel, clinica_id, pago_em')
+    .select('valor, status, status_pagamento, pagamento_responsavel, clinica_id, pago_em')
     .gte('data_hora', `${inicio}T00:00:00`)
     .lte('data_hora', `${fim}T23:59:59`)
-    .neq('status', 'cancelado')
+    .not('status', 'in', '("cancelado","faltou")')
 
   const { data: rowsHoje } = await supabase
     .from('agendamentos')
-    .select('valor, status_pagamento, pago_em')
+    .select('valor, status, status_pagamento, pago_em')
     .eq('status_pagamento', 'pago')
+    .not('status', 'in', '("cancelado","faltou")')
     .gte('pago_em', `${hoje}T00:00:00`)
     .lte('pago_em', `${hoje}T23:59:59`)
 
   const sum = (list: { valor: number | null }[]) =>
     list.reduce((acc, r) => acc + (r.valor ?? 0), 0)
 
-  const all = rows ?? []
+  const ativo = (r: { status?: string | null }) => r.status !== 'cancelado' && r.status !== 'faltou'
+  const all = (rows ?? []).filter(ativo)
 
   // Clínica pendente: só aparece depois que o admin confirmou o agendamento (a_receber)
   // Enquanto status_pagamento = 'pendente', o agendamento ainda não foi confirmado pelo admin

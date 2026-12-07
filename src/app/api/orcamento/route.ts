@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
-import { fromComissao } from '@/lib/pricing'
+import { fromComissao, precoExame, type PrecoExame } from '@/lib/pricing'
 import {
   calcularOrcamento, normalizarValidadeDias, hojeBrasilia, validadeAte,
   type ItemOrcamento,
@@ -29,7 +29,13 @@ const precoFixo = (row: LinhaFixa) => ({
   valor_especial_pix: null, valor_especial_cartao: null,
 })
 
-/** GET /api/orcamento — catálogo para a tela (só nomes e preço PIX de referência). */
+/** Valor no cartão (horário comercial), com o mesmo fallback do total do PDF. */
+const cartaoComercial = (p: PrecoExame) => precoExame(p, { forma: 'cartao', especial: false })
+
+/**
+ * GET /api/orcamento — catálogo para a tela: nome e preço de referência (horário
+ * comercial) no PIX e no cartão, para o total ao vivo do rodapé.
+ */
 export async function GET(request: NextRequest) {
   const cookie = request.cookies.get(SESSION_COOKIE_NAME)?.value
   if (!cookie || !(await parseSystemSession(cookie))) {
@@ -37,20 +43,31 @@ export async function GET(request: NextRequest) {
   }
   const [ex, bio, tr, pcr] = await Promise.all([
     supabase.from('comissoes_exame')
-      .select('tipo_exame, varia_por_horario, preco_pix_comercial').order('tipo_exame'),
-    supabase.from('bioquimica_exames').select('nome, preco_pix').eq('ativo', true).order('ordem'),
-    supabase.from('testes_rapidos').select('nome, preco_pix').eq('ativo', true).order('ordem'),
-    supabase.from('exames_pcr').select('nome, preco_pix').eq('ativo', true).order('ordem'),
+      .select('tipo_exame, varia_por_horario, preco_pix_comercial, preco_cartao_comercial').order('tipo_exame'),
+    supabase.from('bioquimica_exames').select('nome, preco_pix, preco_cartao').eq('ativo', true).order('ordem'),
+    supabase.from('testes_rapidos').select('nome, preco_pix, preco_cartao').eq('ativo', true).order('ordem'),
+    supabase.from('exames_pcr').select('nome, preco_pix, preco_cartao').eq('ativo', true).order('ordem'),
   ])
   if (ex.error || bio.error || tr.error || pcr.error) {
     return NextResponse.json({ error: 'Erro ao carregar o catálogo.' }, { status: 500 })
   }
+  const num = (v: unknown) => (v == null || v === '' ? null : Number(v))
+  const fixo = (rows: LinhaFixa[] | null) => (rows ?? []).filter(e => Number(e.preco_pix) > 0)
+    .map(e => ({ nome: e.nome, pix: Number(e.preco_pix ?? 0), cartao: cartaoComercial(precoFixo(e)) }))
   return NextResponse.json({
     exames: (ex.data ?? []).filter(e => Number(e.preco_pix_comercial) > 0)
-      .map(e => ({ nome: e.tipo_exame, pix: Number(e.preco_pix_comercial) })),
-    bioquimica: (bio.data ?? []).filter(e => Number(e.preco_pix) > 0).map(e => ({ nome: e.nome, pix: Number(e.preco_pix ?? 0) })),
-    testes_rapidos: (tr.data ?? []).filter(e => Number(e.preco_pix) > 0).map(e => ({ nome: e.nome, pix: Number(e.preco_pix ?? 0) })),
-    pcr: (pcr.data ?? []).filter(e => Number(e.preco_pix) > 0).map(e => ({ nome: e.nome, pix: Number(e.preco_pix ?? 0) })),
+      .map(e => ({
+        nome: e.tipo_exame,
+        pix: Number(e.preco_pix_comercial),
+        cartao: cartaoComercial({
+          varia_por_horario: Boolean(e.varia_por_horario),
+          valor_pix: num(e.preco_pix_comercial), valor_cartao: num(e.preco_cartao_comercial),
+          valor_especial_pix: null, valor_especial_cartao: null,
+        }),
+      })),
+    bioquimica: fixo(bio.data as LinhaFixa[] | null),
+    testes_rapidos: fixo(tr.data as LinhaFixa[] | null),
+    pcr: fixo(pcr.data as LinhaFixa[] | null),
   })
 }
 

@@ -279,14 +279,13 @@ function AiConfigModal({ onClose, isAdmin }: { onClose: () => void; isAdmin: boo
   const [tab, setTab] = useState<'anthropic' | 'gemini'>(
     () => (localStorage.getItem('ai_review_model') as 'anthropic' | 'gemini') ?? 'anthropic'
   )
-  const [claudeKey,      setClaudeKey]      = useState(() => localStorage.getItem('ai_review_key')            ?? '')
-  const [claudeEndpoint, setClaudeEndpoint] = useState(() => localStorage.getItem('ai_review_endpoint')       ?? '')
-  const [claudeSys,      setClaudeSys]      = useState(() => localStorage.getItem('ai_review_system')         ?? '')
-  const [geminiKey,      setGeminiKey]      = useState(() => localStorage.getItem('ai_review_gemini_key')     ?? '')
-  const [geminiSys,      setGeminiSys]      = useState(() => localStorage.getItem('ai_review_gemini_system')  ?? '')
-  const [globalStatus,   setGlobalStatus]   = useState<{ configured: boolean; model: string } | null>(null)
-  const [saving,         setSaving]         = useState(false)
-  const [savedGlobal,    setSavedGlobal]    = useState(false)
+  const [claudeKey,    setClaudeKey]    = useState(() => localStorage.getItem('ai_review_key')            ?? '')
+  const [claudeSys,    setClaudeSys]    = useState(() => localStorage.getItem('ai_review_system')         ?? '')
+  const [geminiKey,    setGeminiKey]    = useState(() => localStorage.getItem('ai_review_gemini_key')     ?? '')
+  const [geminiSys,    setGeminiSys]    = useState(() => localStorage.getItem('ai_review_gemini_system')  ?? '')
+  const [globalStatus, setGlobalStatus] = useState<{ configured: boolean; model: string } | null>(null)
+  const [saving,       setSaving]       = useState(false)
+  const [savedGlobal,  setSavedGlobal]  = useState(false)
 
   useEffect(() => {
     fetch('/api/admin/config').then(r => r.ok ? r.json() : null).then(data => {
@@ -295,7 +294,6 @@ function AiConfigModal({ onClose, isAdmin }: { onClose: () => void; isAdmin: boo
       // Admin: pré-preenche os campos com os valores globais se ainda não tiver local
       if (isAdmin) {
         if (!localStorage.getItem('ai_review_key')            && data.claude_key)      setClaudeKey(data.claude_key)
-        if (!localStorage.getItem('ai_review_endpoint')       && data.claude_endpoint) setClaudeEndpoint(data.claude_endpoint)
         if (!localStorage.getItem('ai_review_system')         && data.claude_system)   setClaudeSys(data.claude_system)
         if (!localStorage.getItem('ai_review_gemini_key')     && data.gemini_key)      setGeminiKey(data.gemini_key)
         if (!localStorage.getItem('ai_review_gemini_system')  && data.gemini_system)   setGeminiSys(data.gemini_system)
@@ -307,7 +305,7 @@ function AiConfigModal({ onClose, isAdmin }: { onClose: () => void; isAdmin: boo
   function saveLocal() {
     localStorage.setItem('ai_review_model',         tab)
     localStorage.setItem('ai_review_key',           claudeKey.trim())
-    localStorage.setItem('ai_review_endpoint',      claudeEndpoint.trim())
+    localStorage.removeItem('ai_review_endpoint')
     localStorage.setItem('ai_review_system',        claudeSys.trim())
     localStorage.setItem('ai_review_gemini_key',    geminiKey.trim())
     localStorage.setItem('ai_review_gemini_system', geminiSys.trim())
@@ -320,12 +318,11 @@ function AiConfigModal({ onClose, isAdmin }: { onClose: () => void; isAdmin: boo
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model:           tab,
-        gemini_key:      geminiKey.trim(),
-        gemini_system:   geminiSys.trim(),
-        claude_key:      claudeKey.trim(),
-        claude_endpoint: claudeEndpoint.trim(),
-        claude_system:   claudeSys.trim(),
+        model:         tab,
+        gemini_key:    geminiKey.trim(),
+        gemini_system: geminiSys.trim(),
+        claude_key:    claudeKey.trim(),
+        claude_system: claudeSys.trim(),
       }),
     })
     setSaving(false)
@@ -385,13 +382,6 @@ function AiConfigModal({ onClose, isAdmin }: { onClose: () => void; isAdmin: boo
                 </label>
                 <input type="password" value={claudeKey} onChange={e => setClaudeKey(e.target.value)}
                   placeholder="sk-ant-..." className={INPUT} />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">
-                  Endpoint <span className="text-gray-300 font-normal">(opcional)</span>
-                </label>
-                <input type="text" value={claudeEndpoint} onChange={e => setClaudeEndpoint(e.target.value)}
-                  placeholder="https://api.anthropic.com/v1/messages" className={INPUT} />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">
@@ -612,7 +602,6 @@ export default function NovoLaudoPage() {
     const systemPrompt = isGemini
       ? (localStorage.getItem('ai_review_gemini_system') ?? '')
       : (localStorage.getItem('ai_review_system') ?? '')
-    const endpoint     = isGemini ? '' : (localStorage.getItem('ai_review_endpoint') ?? '')
 
     setAiLoading(true); setAiError('')
     try {
@@ -622,7 +611,6 @@ export default function NovoLaudoPage() {
         body: JSON.stringify({
           texto,
           apiKey:       localKey     || undefined,
-          endpoint:     endpoint     || undefined,
           systemPrompt: systemPrompt || undefined,
           model:        aiModel,
         }),

@@ -62,9 +62,10 @@ function ClinicaSidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
           {NAV.map(item => {
             const active = isActive(item.href)
             return (
-              <button
+              <Link
                 key={item.href}
-                onClick={() => { onClose(); window.location.href = item.href }}
+                href={item.href}
+                onClick={onClose}
                 className={[
                   'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 text-left',
                   active
@@ -74,7 +75,7 @@ function ClinicaSidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
               >
                 <span className="text-[15px] w-5 text-center shrink-0">{item.icon}</span>
                 <span className="flex-1 truncate">{item.label}</span>
-              </button>
+              </Link>
             )
           })}
         </nav>
@@ -97,7 +98,7 @@ export default function ClinicaLayout({ children }: { children: React.ReactNode 
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const pathname = usePathname()
 
-  if (pathname === '/clinica/login') return <>{children}</>
+  if (pathname === '/clinica/login' || pathname.startsWith('/clinica/cadastro')) return <>{children}</>
 
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden">
@@ -105,7 +106,7 @@ export default function ClinicaLayout({ children }: { children: React.ReactNode 
 
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         {/* Mobile header */}
-        <header className="lg:hidden bg-[#19202d] text-white px-4 py-3 flex items-center gap-3 shrink-0">
+        <header className="lg:hidden relative bg-[#19202d] text-white px-4 py-3 flex items-center gap-3 shrink-0">
           <div className="h-0.5 absolute top-0 left-0 right-0 bg-gold-stripe" />
           <button
             onClick={() => setSidebarOpen(true)}

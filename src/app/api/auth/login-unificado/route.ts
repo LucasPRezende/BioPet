@@ -4,10 +4,19 @@ import { verifyPassword } from '@/lib/vet-auth'
 import { createSystemSession, SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS } from '@/lib/system-auth'
 import { createClinicaSession, CLINICA_COOKIE_NAME, CLINICA_COOKIE_OPTIONS } from '@/lib/clinica-auth'
 import { createVetSession } from '@/lib/vet-auth'
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit'
 
 const ERRO_GENERICO = 'E-mail ou senha inválidos.'
+const LOGIN_WINDOW_MS = 15 * 60_000
+const LOGIN_MAX_ATTEMPTS = 10
 
 export async function POST(request: NextRequest) {
+  const ip = getClientIp(request)
+  const rlIp = checkRateLimit(`login-unif:ip:${ip}`, LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MS)
+  if (!rlIp.allowed) {
+    return rateLimitResponse('Muitas tentativas de login. Aguarde alguns minutos e tente novamente.', rlIp.retryAfterSeconds)
+  }
+
   let body: { email?: string; password?: string }
   try { body = await request.json() } catch {
     return NextResponse.json({ error: 'Requisição inválida.' }, { status: 400 })
@@ -18,6 +27,11 @@ export async function POST(request: NextRequest) {
 
   if (!email || !password) {
     return NextResponse.json({ error: 'E-mail e senha são obrigatórios.' }, { status: 400 })
+  }
+
+  const rlAcct = checkRateLimit(`login-unif:account:${ip}:${email}`, LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MS)
+  if (!rlAcct.allowed) {
+    return rateLimitResponse('Muitas tentativas de login. Aguarde alguns minutos e tente novamente.', rlAcct.retryAfterSeconds)
   }
 
   // ── 1. Usuário do sistema (admin / user) ──────────────────────────────────

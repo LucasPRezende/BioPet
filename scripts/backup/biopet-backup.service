@@ -1,0 +1,15 @@
+[Unit]
+Description=BioPet Automated Encrypted Backup (PostgreSQL + Laudos 3-2-1)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/bin/biopet-backup.sh
+StandardOutput=journal
+StandardError=journal
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

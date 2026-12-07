@@ -2,8 +2,18 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { verifyPassword } from '@/lib/vet-auth'
 import { createSystemSession, SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS } from '@/lib/system-auth'
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit'
+
+const LOGIN_WINDOW_MS = 15 * 60_000
+const LOGIN_MAX_ATTEMPTS = 10
 
 export async function POST(request: NextRequest) {
+  const ip = getClientIp(request)
+  const rlIp = checkRateLimit(`login:ip:${ip}`, LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MS)
+  if (!rlIp.allowed) {
+    return rateLimitResponse('Muitas tentativas de login. Aguarde alguns minutos e tente novamente.', rlIp.retryAfterSeconds)
+  }
+
   let body: { email?: string; senha?: string }
   try {
     body = await request.json()
@@ -16,6 +26,11 @@ export async function POST(request: NextRequest) {
 
   if (!email || !senha) {
     return NextResponse.json({ error: 'E-mail e senha são obrigatórios.' }, { status: 400 })
+  }
+
+  const rlAcct = checkRateLimit(`login:account:${ip}:${email}`, LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MS)
+  if (!rlAcct.allowed) {
+    return rateLimitResponse('Muitas tentativas de login. Aguarde alguns minutos e tente novamente.', rlAcct.retryAfterSeconds)
   }
 
   const { data: user, error } = await supabase

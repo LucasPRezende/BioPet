@@ -4,6 +4,17 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { gerarFeriadosPorAno } from '@/lib/feriados'
 
+interface TipoRevisavel {
+  tipo_exame: string
+  duracao_minutos: number
+  prazo_ok: boolean
+  prazo_limite: string
+  revisoes_ativas: number
+  max_revisoes: number
+  pode_agendar: boolean
+  motivo_bloqueio: string | null
+}
+
 interface AgendamentoOriginal {
   id: number
   tipo_exame: string
@@ -19,6 +30,7 @@ interface AgendamentoOriginal {
   revisoes_ativas: number
   max_revisoes: number
   motivo_bloqueio: string | null
+  tipos_revisaveis: TipoRevisavel[]
 }
 
 interface RevisaoConfig {
@@ -63,6 +75,8 @@ export default function NovaRevisaoPage() {
   const [buscouUmaVez, setBuscouUmaVez] = useState(false)
   const [original,     setOriginal]     = useState<AgendamentoOriginal | null>(null)
   const [config,       setConfig]       = useState<RevisaoConfig | null>(null)
+  const [configs,      setConfigs]      = useState<RevisaoConfig[]>([])
+  const [tipoRevisao,  setTipoRevisao]  = useState('')
 
   const [data,            setData]            = useState('')
   const [horaSelecionada, setHoraSelecionada] = useState('')
@@ -77,6 +91,8 @@ export default function NovaRevisaoPage() {
   const [salvando,        setSalvando]        = useState(false)
   const [erro,            setErro]            = useState('')
   const [linkPagamento,   setLinkPagamento]   = useState<string | null>(null)
+
+  const opcaoSelecionada = original?.tipos_revisaveis?.find(o => o.tipo_exame === tipoRevisao) ?? null
 
   useEffect(() => {
     fetch('/api/veterinarios').then(r => r.ok ? r.json() : []).then(setVets).catch(() => {})
@@ -93,14 +109,14 @@ export default function NovaRevisaoPage() {
 
   useEffect(() => {
     if (!data || !original) { setHorariosLivres([]); return }
-    const duracao = original.duracao_minutos ?? 30
+    const duracao = opcaoSelecionada?.duracao_minutos ?? original.duracao_minutos ?? 30
     setLoadingHorarios(true)
     setHoraSelecionada('')
     fetch(`/api/agendamentos/horarios-livres?data=${data}&duracao=${duracao}`)
       .then(r => r.ok ? r.json() : { horarios_livres: [] })
       .then(d => { setHorariosLivres(d.horarios_livres ?? []); setLoadingHorarios(false) })
       .catch(() => setLoadingHorarios(false))
-  }, [data, original])
+  }, [data, original, opcaoSelecionada])
 
   async function handleBuscar(e: React.FormEvent) {
     e.preventDefault()
@@ -109,6 +125,7 @@ export default function NovaRevisaoPage() {
     setResultados([])
     setOriginal(null)
     setConfig(null)
+    setTipoRevisao('')
     setBuscouUmaVez(true)
 
     const res = await fetch(`/api/revisoes/buscar-original?busca=${encodeURIComponent(busca.trim())}`)
@@ -128,18 +145,26 @@ export default function NovaRevisaoPage() {
     setErro('')
     setVeterinario(String(ag.veterinario_id ?? ''))
 
+    // Revisão cobre UM exame: pré-seleciona o primeiro agendável (o seletor só
+    // aparece quando o agendamento tem mais de um exame revisável).
+    const opcoes = ag.tipos_revisaveis ?? []
+    const inicial = opcoes.find(o => o.pode_agendar) ?? opcoes[0]
+    setTipoRevisao(inicial?.tipo_exame ?? '')
+
     const res = await fetch('/api/revisoes/config')
     if (res.ok) {
-      const configs: RevisaoConfig[] = await res.json()
-      // Suporta tipo_exame combinado (ex: "Raio-X, Ultrassom Abdominal Total"):
-      // usa o primeiro tipo do agendamento que permite revisão (mesma regra da API)
-      const tipos = ag.tipo_exame.split(',').map(t => t.trim())
-      setConfig(
-        tipos
-          .map(t => configs.find(c => c.tipo_exame === t && c.permite_revisao))
-          .find(Boolean) ?? null
-      )
+      const lista: RevisaoConfig[] = await res.json()
+      setConfigs(lista)
+      setConfig(lista.find(c => c.tipo_exame === inicial?.tipo_exame && c.permite_revisao) ?? null)
     }
+  }
+
+  function handleTrocarTipo(tipo: string) {
+    setTipoRevisao(tipo)
+    setConfig(configs.find(c => c.tipo_exame === tipo && c.permite_revisao) ?? null)
+    setData('')
+    setHoraSelecionada('')
+    setLaudoSolic(false)
   }
 
   const dataHora             = data && horaSelecionada ? `${data}T${horaSelecionada}:00` : ''
@@ -156,7 +181,7 @@ export default function NovaRevisaoPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!original || !config || !data || !horaSelecionada || horarioInvalido) return
+    if (!original || !config || !data || !horaSelecionada || horarioInvalido || opcaoSelecionada?.pode_agendar === false) return
     setErro('')
     setSalvando(true)
 
@@ -171,6 +196,7 @@ export default function NovaRevisaoPage() {
         enviar_link:             valorTotal > 0 ? enviarLink : undefined,
         veterinario_id:          veterinario ? Number(veterinario) : undefined,
         observacoes:             obs || null,
+        tipo_exame_revisao:      tipoRevisao || undefined,
       }),
     })
 
@@ -299,15 +325,30 @@ export default function NovaRevisaoPage() {
             <div>
               <p className="text-xs font-bold text-[#8a6e36] uppercase tracking-wide mb-1">Agendamento original</p>
               <p className="font-semibold text-[#19202d]">{original.pets?.nome} · {original.tipo_exame}</p>
+              {(original.tipos_revisaveis?.length ?? 0) > 0 && <p className="text-xs text-[#8a6e36] font-medium mt-0.5">Revisão de: {tipoRevisao}</p>}
               <p className="text-sm text-gray-500">{original.tutores?.nome} · {fmtDT(original.data_hora)}</p>
-              <p className="text-xs text-gray-400 mt-1">Prazo até {original.prazo_limite}</p>
+              <p className="text-xs text-gray-400 mt-1">Prazo até {opcaoSelecionada?.prazo_limite ?? original.prazo_limite}</p>
             </div>
-            <button onClick={() => { setOriginal(null); setConfig(null) }}
+            <button onClick={() => { setOriginal(null); setConfig(null); setTipoRevisao('') }}
               className="text-gray-400 hover:text-gray-600 text-lg leading-none">×</button>
           </div>
 
           <form onSubmit={handleSubmit} className="bg-white rounded-xl border shadow-sm p-5 space-y-4">
             <h2 className="text-sm font-bold text-[#19202d] uppercase tracking-wide">Configurar revisão</h2>
+
+            {/* Exame a revisar (só quando o agendamento tem mais de um exame revisável) */}
+            {(original.tipos_revisaveis?.length ?? 0) > 1 && (
+              <div>
+                <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Exame a revisar</label>
+                <select value={tipoRevisao} onChange={e => handleTrocarTipo(e.target.value)} className={INPUT}>
+                  {original.tipos_revisaveis.map(o => (
+                    <option key={o.tipo_exame} value={o.tipo_exame} disabled={!o.pode_agendar}>
+                      {o.tipo_exame}{o.pode_agendar ? '' : ` — ${o.motivo_bloqueio}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {/* Data */}
             <div>

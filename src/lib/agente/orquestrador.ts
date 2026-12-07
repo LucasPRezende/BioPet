@@ -197,6 +197,7 @@ export const TOOLS: Anthropic.Tool[] = [
       type: 'object',
       properties: {
         agendamento_original_id: { type: 'number', description: 'Id real vindo de revisoes_disponiveis ou identificar_tutor — NUNCA chutado/inventado, e NUNCA um número que o cliente citou na conversa (protocolo, número do pet, número do exame — não são este id). Se não tiver esse número em mãos, chame identificar_tutor ANTES e use o que ele devolver.' },
+        tipo_exame_revisao: { type: 'string', description: 'O exame que está sendo revisado, EXATAMENTE como vem em "tipo_exame" de revisoes_disponiveis (ex.: "Ultrassom Abdominal Total"). A revisão cobre só esse exame — nunca o resto do agendamento original (ex.: Raio-X feito junto). Se o mesmo agendamento_original_id aparecer com mais de um tipo_exame, pergunte qual o cliente quer revisar.' },
         data_hora: { type: 'string', description: 'YYYY-MM-DDTHH:MM:00 (horário local)' },
         veterinario_id: { type: 'number', description: 'Opcional — se não informado, usa o mesmo veterinário do exame original.' },
         veterinario_nome: { type: 'string', description: 'OBRIGATÓRIO junto com veterinario_id: o nome do veterinário como o CLIENTE (ou o encaminhamento) o citou (ex.: "Dr. Yves"). O sistema confere se o id é mesmo dessa pessoa e recusa se não for.' },

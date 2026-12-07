@@ -7,6 +7,10 @@ import { savePdf, deletePdf } from '@/lib/pdf-storage'
 import { jaTemLaudo } from '@/lib/laudo-duplicado'
 import { comissaoLaudo } from '@/lib/comissao-exame-db'
 import { baixarConsumoLaudo, consumoTestesRapidos } from '@/lib/estoque'
+import {
+  calcularFinanceiroTesteRapido,
+  TesteRapidoInvalidoError,
+} from '@/lib/teste-rapido-financeiro'
 
 export async function POST(request: NextRequest) {
   const cookie = request.cookies.get(SESSION_COOKIE_NAME)?.value
@@ -27,8 +31,8 @@ export async function POST(request: NextRequest) {
     tutor_id:       number | null
     pet_id:         number | null
     agendamento_id: number | null
-    preco_exame:    number | null
-    comissao:       number | null
+    preco_exame?:   number | null   // ignorado: o preço é calculado no servidor
+    comissao?:      number | null   // ignorado: a comissão do laudo vem de comissoes_exame
     testes_ids?:    number[]        // testes rápidos do laudo — dão baixa no estoque
   }
   try {
@@ -38,7 +42,7 @@ export async function POST(request: NextRequest) {
   }
 
   const { pdfData, tutor, telefone, sexo, raca, medico_responsavel, data_laudo,
-          veterinario_id, tutor_id, pet_id, agendamento_id, preco_exame } = body
+          veterinario_id, tutor_id, pet_id, agendamento_id } = body
   const testesIds = Array.isArray(body.testes_ids)
     ? body.testes_ids.map(Number).filter(n => Number.isInteger(n) && n > 0)
     : []
@@ -48,6 +52,17 @@ export async function POST(request: NextRequest) {
   }
   if (!pdfData.resultados?.length) {
     return NextResponse.json({ error: 'Nenhum resultado informado.' }, { status: 400 })
+  }
+
+  // Preço calculado exclusivamente no servidor (ignora body.preco_exame / body.comissao)
+  let financeiro: { preco_exame: number; uniqueIds: number[] }
+  try {
+    financeiro = await calcularFinanceiroTesteRapido(testesIds, agendamento_id)
+  } catch (err) {
+    if (err instanceof TesteRapidoInvalidoError) {
+      return NextResponse.json({ error: err.message }, { status: 400 })
+    }
+    return NextResponse.json({ error: err instanceof Error ? err.message : 'Erro ao validar testes rápidos.' }, { status: 500 })
   }
 
   // Evita laudo duplicado para o mesmo agendamento + tipo de exame
@@ -86,7 +101,7 @@ export async function POST(request: NextRequest) {
         agendamento_id,
         tutor_id,
         pet_id,
-        preco_exame:        preco_exame ?? null,
+        preco_exame:        financeiro.preco_exame,
         custo_exame:        null,
         // Só a comissão de quem fez o laudo; a da clínica fica nos testes do
         // agendamento (agendamento_testes_rapidos).
@@ -100,10 +115,10 @@ export async function POST(request: NextRequest) {
       throw new Error(error.message)
     }
 
-    // Baixa de estoque + custo do laudo. Nunca derruba a emissão: o laudo já
-    // está salvo, então uma falha aqui só fica registrada no log.
+    // Baixa de estoque + custo do laudo (testes deduplicados). Nunca derruba a
+    // emissão: o laudo já está salvo, então uma falha aqui só fica no log.
     try {
-      data.custo_exame = await baixarConsumoLaudo(data.id, await consumoTestesRapidos(testesIds), session.userId)
+      data.custo_exame = await baixarConsumoLaudo(data.id, await consumoTestesRapidos(financeiro.uniqueIds), session.userId)
     } catch (err) {
       console.error(`[gerar-teste-rapido] falha na baixa de estoque do laudo ${data.id}:`, err)
     }
