@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { AgendamentoForm } from '@/components/AgendamentoForm'
+import AvisosEquipe from '@/components/AvisosEquipe'
+import type { AvisoEquipe } from '@/lib/avisos-equipe'
 import { isHorarioEspecial as isHorarioEspecialLib } from '@/lib/feriados'
 import { precoExame, precoBioquimica, fromComissao, valorLiquido, type FormaPagamento } from '@/lib/pricing'
 import { algumGeraComissaoClinica } from '@/lib/comissao-exame'
@@ -1541,6 +1543,8 @@ export default function AgendaPage() {
   const [filtroPend,   setFiltroPend]   = useState<'todos' | 'confirmacao' | 'pagamento' | 'laudo'>('todos')
   const [pendentesFuturos, setPendentesFuturos] = useState<PendenteFuturo[]>([])
   const [showFuturoPanel, setShowFuturoPanel]   = useState(false)
+  const [isAdmin,      setIsAdmin]      = useState(false)
+  const [avisos,       setAvisos]       = useState<AvisoEquipe[]>([])
   const abrirIdRef = useRef<number | null>(null)
 
   const fetchDias = useCallback(async () => {
@@ -1585,13 +1589,26 @@ export default function AgendaPage() {
   useEffect(() => {
     fetch('/api/auth/me').then(r => r.ok ? r.json() : null).then(u => {
       if (!u) return
-      if (u.role === 'admin') { setLaudosPermitidos(null); return }
+      if (u.role === 'admin') { setIsAdmin(true); setLaudosPermitidos(null); return }
       const exames = (u.permissoes as { laudos_exames?: string[] } | null)?.laudos_exames
       setLaudosPermitidos(exames && exames.length > 0 ? exames : null)
     })
   }, [])
 
   useEffect(() => { fetchDias() }, [fetchDias])
+
+  // Avisos da equipe (post-its): só admin. Atualiza junto com a agenda.
+  const fetchAvisos = useCallback(async () => {
+    const res = await fetch('/api/admin/avisos')
+    if (res.ok) setAvisos(await res.json())
+  }, [])
+  useEffect(() => {
+    if (!isAdmin) return
+    fetchAvisos()
+    const interval = setInterval(fetchAvisos, 30_000)
+    return () => clearInterval(interval)
+  }, [isAdmin, fetchAvisos])
+  const diasComAviso = new Set(avisos.map(a => a.data_aviso).filter(Boolean))
   useEffect(() => {
     fetchAgendamentos()
     fetchPendentesFuturos()
@@ -1718,7 +1735,8 @@ export default function AgendaPage() {
                 const isHoje     = d.str === hoje
                 return (
                   <button key={d.str} onClick={() => selectDate(d.str)}
-                    className={`flex flex-col items-center py-2.5 px-1 rounded-xl transition ${
+                    title={diasComAviso.has(d.str) ? 'Tem aviso da equipe neste dia' : undefined}
+                    className={`relative flex flex-col items-center py-2.5 px-1 rounded-xl transition ${
                       isSelected ? 'bg-[#19202d] text-white shadow'
                       : isHoje ? 'bg-amber-50 border border-[#c4a35a]/50 text-[#8a6e36]'
                       : 'hover:bg-gray-50 text-gray-500'
@@ -1726,6 +1744,9 @@ export default function AgendaPage() {
                     <span className={`text-[10px] font-semibold uppercase tracking-wide ${isSelected ? 'text-[#c4a35a]' : ''}`}>
                       {d.weekday}
                     </span>
+                    {diasComAviso.has(d.str) && (
+                      <span className="absolute top-0.5 right-1 text-[10px] leading-none">📌</span>
+                    )}
                     <span className="text-base font-bold mt-0.5">{d.day}</span>
                     {d.count > 0
                       ? <span className="w-1.5 h-1.5 rounded-full mt-1 bg-[#c4a35a]" />
@@ -1737,6 +1758,11 @@ export default function AgendaPage() {
             </div>
           </div>
         </div>
+
+        {/* Avisos da equipe (post-its entre as administradoras) */}
+        {isAdmin && (
+          <AvisosEquipe avisos={avisos} hoje={hoje} diaSelecionado={selectedDate} onMudou={fetchAvisos} />
+        )}
 
         {/* Banner de pendências futuras */}
         {pendentesFuturosOutrosDias.length > 0 && (
