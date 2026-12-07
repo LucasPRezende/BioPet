@@ -201,6 +201,17 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 
 ---
 
+## Etapa 14 — Avisos da equipe (post-its da Agenda)
+
+| # | Regra | Onde | Teste |
+|---|-------|------|-------|
+| 14.1 | Avisos da equipe são recados entre as **administradoras**, mostrados só na tela da Agenda. Só **admin** vê, cria e tira (usuário comum, clínica, vet e agente não têm acesso). | `admin/avisos`, `AvisosEquipe` | 🆕 |
+| 14.2 | Texto obrigatório, até 500 caracteres. Data opcional: com data aparece desde já e some sozinho depois desse dia (não aceita data passada); sem data fica até alguém tirar. | `avisos-equipe.ts` | 🆕 |
+| 14.3 | Ordem: os de hoje primeiro, depois os datados pela data mais próxima, por último os sem data (mais novo antes). Dia com aviso ganha 📌 no calendário da semana. | `avisosParaMostrar` | 🆕 |
+| 14.4 | Qualquer admin pode tirar qualquer aviso; não apaga do banco, grava quem tirou e quando (`removido_por`/`removido_em`). | `admin/avisos/[id]` | 🆕 |
+
+---
+
 ## Testes automatizados — situação
 
 **Já existiam:** 30 arquivos e 233 testes (`npm test`), focados em autenticação, comissões/pagamentos de comissão, revisão e travas do agente. Também há a bateria comportamental do agente com o modelo de verdade (`npm run test:agent`).
