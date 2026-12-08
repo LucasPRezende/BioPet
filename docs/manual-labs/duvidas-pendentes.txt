@@ -43,9 +43,9 @@ PREÇO E COBRANÇA
 7. Margem de 50% e cartão - RESPONDIDO
 Decidido: os 50% valem para PIX e dinheiro. Débito e crédito têm valor maior (provavelmente margem de 60% a 70%), por causa da taxa da maquininha, com até 3x sem juros para o cliente. Funciona como um desconto para quem paga no PIX ou dinheiro, do mesmo jeito dos outros exames.
 Falta confirmar:
-7a. Qual a margem exata no cartão (60%, 65%, 70%)? Débito e crédito têm o mesmo valor?
-7b. Clínica e vet (margem de 30%) também pagam mais no cartão? Quanto?
-7c. O link de cobrança pelo WhatsApp hoje tem um valor só. Ele passa a ser só PIX, ou a mensagem mostra os dois valores (PIX e cartão)?
+7a. Qual a margem exata no cartão para o cliente direto (60%, 65%, 70%)? Débito e crédito têm o mesmo valor?
+7b. RESPONDIDO (Lucas): não. O valor para a clínica é sempre a margem de 30%, em qualquer forma de pagamento. Como a clínica recebe do cliente dela não é responsabilidade da BioPet.
+7c. RESPONDIDO (Lucas): segue a lógica do agendamento de exames. A equipe escolhe na hora a forma de pagamento, e o valor cobrado acompanha a escolha (PIX/dinheiro com a margem de 50%, cartão com a margem do cartão). O link do WhatsApp sai com o valor da forma escolhida.
 
 8. Vet que atende numa clínica - RESPONDIDO
 Não se aplica mais: o vet não pode ser o pagador (ver item 1d). Quem paga é a BioPet recebendo do tutor, ou a clínica.
