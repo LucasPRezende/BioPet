@@ -47,6 +47,21 @@ describe('sugerirTubo — pelo nome', () => {
   it('perfil com hemograma e bioquímica pede os dois tubos', () => {
     expect(tubo('Perfil renal com hemograma (ureia, creatinina)', 'Perfis Promocionais').tubos).toEqual(['edta', 'soro'])
   })
+
+  it('perfil só de bioquímica pede só soro (sem EDTA)', () => {
+    expect(tubo('Perfil 1: TGO + TGP', 'Perfis Promocionais').tubos).toEqual(['soro'])
+    expect(tubo('Perfil 7: Amilase + Lipase', 'Perfis Promocionais').tubos).toEqual(['soro'])
+  })
+
+  it('perfil com EAS e fezes inclui pote de urina e de fezes', () => {
+    expect(tubo('Perfil 17: Hemograma + Ureia + Crea+ TGO +TGP + EAS + Fezes', 'Perfis Promocionais').tubos)
+      .toEqual(['edta', 'soro', 'urina', 'fezes'])
+  })
+
+  it('perfil de urina/cultura não pede soro à toa', () => {
+    expect(tubo('Perfil 20:EAS+Cultura/Antibiograma', 'Perfis Promocionais').tubos).toEqual(['urina'])
+    expect(tubo('Perfil 21: Citologico Auricular+Cultura/Antibiograma', 'Perfis Promocionais').tubos).not.toContain('soro')
+  })
 })
 
 describe('sugerirTubo — categoria, cadastro e sem pista', () => {
@@ -81,7 +96,8 @@ describe('amostrasDoExame', () => {
     ['SUPRESSÃO DEXAMETASONA 2000 (2 AMOSTRAS T0H/ T8HCLIA)', ['T0H', 'T8H']],
     ['ALDOSTERONA BASAL E PÓS-ACTH (RIE)', ['Basal', 'Pós']],
     ['CORTISOL PRÉ TRILOSTANO E 3 HORAS PÓS-TRILOSTANO', ['Pré', 'Pós']],
-    ['Teste de supressão c/ dexametasona (cão/gato) com 2 dosagens (RIE)', ['1ª amostra', '2ª amostra']],
+    ['Teste de supressão c/ dexametasona (cão/gato) com 2 dosagens (RIE)', ['1 de 2', '2 de 2']],
+    ['Teste de supressão c/ dexametasona (cão/gato) com tres dosagens', ['1 de 3', '2 de 3', '3 de 3']],
     ['ALDOSTERONA (1 AMOSTRA - BASAL OU PÓS-ACTH - RIE)', []],
     ['CORTISOL BASAL (CLIA)', []],
   ])('%s', (nome, esperado) => {

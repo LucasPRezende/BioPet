@@ -117,10 +117,11 @@ const AVANCOS: Record<string, { status: string; label: string }[]> = {
 }
 const PODE_CANCELAR_STATUS = ['confirmado', 'coleta_agendada', 'coletado']
 
-function pagadorNome(p: Pedido) {
-  if (p.origem === 'clinica') return `a clínica ${p.clinicas?.nome ?? ''}`.trim()
-  if (p.origem === 'vet') return `o vet ${p.veterinarios?.nome ?? ''}`.trim()
-  return 'o responsável'
+// "da clínica X" / "do vet Y" / "do responsável" (já com a preposição).
+function doPagador(p: Pedido) {
+  if (p.origem === 'clinica') return `da clínica ${p.clinicas?.nome ?? ''}`.trim()
+  if (p.origem === 'vet') return `do vet ${p.veterinarios?.nome ?? ''}`.trim()
+  return 'do responsável'
 }
 
 // ── Página ────────────────────────────────────────────────────────────────────
@@ -434,7 +435,7 @@ export default function PedidoLabDetalhePage() {
                 </div>
               ) : (
                 <p className="text-sm text-gray-600">
-                  {cancelado ? 'Pedido cancelado — fora da cobrança.' : `Entra na fatura de ${pagadorNome(pedido)}.`}
+                  {cancelado ? 'Pedido cancelado — fora da cobrança.' : `Entra na fatura ${doPagador(pedido)}.`}
                 </p>
               )
             ) : pedido.status_pagamento === 'pago' ? (
@@ -456,7 +457,7 @@ export default function PedidoLabDetalhePage() {
               <p className="text-sm text-gray-400">Pedido cancelado.</p>
             ) : pedido.status_pagamento === 'pendente' ? (
               <div className="space-y-2">
-                <p className="text-xs text-gray-500">Paga na hora — {brl(pedido.valor_total)} de {pagadorNome(pedido)}.</p>
+                <p className="text-xs text-gray-500">Paga na hora — {brl(pedido.valor_total)}, cobrado {doPagador(pedido)}.</p>
 
                 <div className="rounded-lg border border-green-100 bg-green-50/50 p-3 space-y-2">
                   <p className="text-xs font-semibold text-green-800">Cobrar pelo WhatsApp</p>

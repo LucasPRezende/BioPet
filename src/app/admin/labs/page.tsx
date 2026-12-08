@@ -617,18 +617,18 @@ export default function LabsCatalogoPage() {
                         {e.material && <div className="text-[11px] text-gray-400 leading-tight">Material: {e.material}</div>}
                       </td>
                       <td className="px-2 py-2 text-[11px] text-gray-500 max-w-[180px]">{e.categoria ?? '—'}</td>
-                      <td className="px-2 py-2">
+                      <td className="px-2 py-2 min-w-[90px]">
                         {e.tubo_sugerido && e.tubo_sugerido.tubos.length > 0 ? (
-                          <div className="flex flex-wrap gap-1"
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
                             title={e.tubo_sugerido.origem === 'cadastro' ? 'Corrigido pela equipe' : e.tubo_sugerido.origem === 'nome' ? 'Sugerido pelo nome do exame' : 'Sugerido pela categoria — conferir'}>
-                            {e.tubo_sugerido.tubos.map(tp => (
+                            {e.tubo_sugerido.tubos.map((tp, i, arr) => (
                               <span key={tp} className="inline-flex items-center gap-1 text-[10px] text-gray-600 whitespace-nowrap">
                                 <span className="h-2 w-2 rounded-full" style={{ background: TUBOS[tp].cor }} />
                                 {TUBOS[tp].curto}
+                                {i === arr.length - 1 && e.tubo_sugerido!.origem === 'categoria' && <span className="text-[9px] font-bold text-amber-600">?</span>}
+                                {i === arr.length - 1 && e.tubo_sugerido!.origem === 'cadastro' && <span className="text-[9px] font-bold text-green-600">✓</span>}
                               </span>
                             ))}
-                            {e.tubo_sugerido.origem === 'categoria' && <span className="text-[9px] text-amber-600">?</span>}
-                            {e.tubo_sugerido.origem === 'cadastro' && <span className="text-[9px] text-green-600">✓</span>}
                           </div>
                         ) : <span className="text-[10px] text-amber-600">a definir</span>}
                       </td>

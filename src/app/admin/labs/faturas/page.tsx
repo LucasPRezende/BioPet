@@ -412,7 +412,7 @@ export default function FaturasLabsPage() {
           </p>
           <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mt-2">
             A mudança vale para os <strong>próximos pedidos</strong>. Pedidos já lançados continuam com a forma de cobrança com que foram criados.
-            Pedido de vet vinculado a uma clínica é cobrado da clínica.
+            Pedido lançado como clínica é cobrado da clínica; pedido lançado como vet é cobrado do próprio vet, mesmo que ele atenda numa clínica.
           </p>
 
           <div className="flex gap-3 items-center flex-wrap mt-4 mb-2">
@@ -459,7 +459,7 @@ export default function FaturasLabsPage() {
                 )}
                 {vetsFiltrados.map(v => (
                   <LinhaConfig key={`v${v.id}`} tipo="vet" id={v.id} nome={v.nome}
-                    detalhe={v.clinica_id ? `Vinculado a ${nomeClinica.get(v.clinica_id) ?? 'clínica'} (pedidos com a clínica são cobrados dela)` : 'Sem clínica'}
+                    detalhe={v.clinica_id ? `Atende em ${nomeClinica.get(v.clinica_id) ?? 'clínica'} (pedido lançado como vet é cobrado dele)` : 'Sem clínica'}
                     cobranca={v.lab_cobranca} dia={v.lab_dia_vencimento}
                     onErro={m => { setErro(m); setSucesso(null) }}
                     onSalvo={m => { setErro(''); setSucesso({ msg: m }); carregarPagadores() }} />

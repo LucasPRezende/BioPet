@@ -48,9 +48,9 @@ export function htmlEtiquetasTubo(etiquetas: EtiquetaTubo[]): string {
   body { font-family: Arial, Helvetica, sans-serif; color: #000; }
   .folha { width: ${FOLHA_LARGURA_MM}mm; height: ${FOLHA_ALTURA_MM}mm; padding: ${FOLHA_MARGEM_MM}mm 3mm; overflow: hidden; page-break-after: always; }
   .folha:last-child { page-break-after: auto; }
-  .etiqueta { height: ${ETIQUETA_ALTURA_MM}mm; padding: 0.8mm 1mm; overflow: hidden; display: flex; flex-direction: column; gap: 0.3mm; }
+  .etiqueta { height: ${ETIQUETA_ALTURA_MM}mm; padding: 0.4mm 1mm 1mm; overflow: hidden; display: flex; flex-direction: column; gap: 0.1mm; }
   .l1 { display: flex; justify-content: space-between; align-items: baseline; }
-  .lab { font-size: 10pt; font-weight: 800; letter-spacing: 0.3px; }
+  .lab { font-size: 9.5pt; line-height: 1.1; font-weight: 800; letter-spacing: 0.3px; }
   .num { font-size: 7.5pt; font-weight: 700; }
   .l2 { display: flex; gap: 2mm; align-items: baseline; }
   .tubo { font-size: 8.5pt; font-weight: 700; }

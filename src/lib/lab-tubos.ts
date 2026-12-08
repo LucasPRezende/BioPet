@@ -98,8 +98,13 @@ const REGRAS_CATEGORIA: { tubo: TipoTubo; re: RegExp }[] = [
  * Perfil/combo costuma juntar sangue total (hemograma) e soro (bioquímica):
  * se o nome cita os dois, sugere os dois tubos.
  */
-const PISTA_SORO_EM_PERFIL = /bioquim|\brenal|hepatic|creatinina|ureia|alt\b|tgp|ast\b|tgo|fosfatase|albumina|proteinas totais|t4|tsh|colesterol|triglicer|check-?up|geriatric|pre-?operatori|perfil/
+const PISTA_SORO_EM_PERFIL = /bioquim|\brenal|hepatic|creatinina|\bcrea\b|ureia|alt\b|tgp|ast\b|tgo|fosfatase|\bfal\b|\bggt\b|amilase|lipase|calcio|fosforo|bilirrubin|albumina|proteina total|proteinas totais|t4|tsh|colesterol|triglicer|\bna\b|\bk\b|check-?up|geriatric|pre-?operatori/
 const PISTA_EDTA_EM_PERFIL = /hemograma|check-?up|geriatric|pre-?operatori/
+const PISTA_URINA_EM_PERFIL = /\beas\b|urina|urinali/
+const PISTA_FEZES_EM_PERFIL = /fezes|copro/
+// "Perfil X" sem outra pista: soro, menos quando é cultura/citologia.
+const PERFIL_SO_NOME = /^perfil/
+const PERFIL_SEM_SANGUE = /cultura|citolog|antibiograma/
 
 export type OrigemSugestao = 'cadastro' | 'nome' | 'categoria' | 'nenhuma'
 
@@ -127,6 +132,9 @@ export function sugerirTubo(e: ExameParaTubo): SugestaoTubo {
     if (PISTA_EDTA_EM_PERFIL.test(nome)) tubos.push('edta')
     if (PISTA_SORO_EM_PERFIL.test(nome)) tubos.push('soro')
     if (/coagulogram/.test(nome)) tubos.push('citrato')
+    if (PISTA_URINA_EM_PERFIL.test(nome)) tubos.push('urina')
+    if (PISTA_FEZES_EM_PERFIL.test(nome)) tubos.push('fezes')
+    if (tubos.length === 0 && PERFIL_SO_NOME.test(nome) && !PERFIL_SEM_SANGUE.test(nome)) tubos.push('soro')
     if (tubos.length > 0) return { tubos, origem: 'nome' }
   }
 
@@ -149,8 +157,11 @@ export function amostrasDoExame(nome: string): string[] {
   if (tempos) return tempos[0].split('/').map(t => t.replace(/[\s*]/g, ''))
   if (/BASAL\b.*\bPOS\b/.test(n)) return ['Basal', 'Pós']
   if (/\bPRE\b.*\bPOS\b/.test(n)) return ['Pré', 'Pós']
-  const qtd = n.match(/\b([2-6]) (?:AMOSTRAS|DOSAGENS)\b/)
-  if (qtd) return Array.from({ length: Number(qtd[1]) }, (_, i) => `${i + 1}ª amostra`)
+  const qtd = n.match(/\b([2-6]|DUAS|TRES|QUATRO) (?:AMOSTRAS|DOSAGENS)\b/)
+  if (qtd) {
+    const total = ({ DUAS: 2, TRES: 3, QUATRO: 4 } as Record<string, number>)[qtd[1]] ?? Number(qtd[1])
+    return Array.from({ length: total }, (_, i) => `${i + 1} de ${total}`)
+  }
   return []
 }
 
