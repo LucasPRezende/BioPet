@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyAgentKey } from '@/lib/agent-auth'
 import { enviarTelegram } from '@/lib/telegram'
+import { estadoDaInstancia } from '@/lib/evolution-admin'
 import { aplicarDecisao, decidirVigia, lerEstadoVigia } from '@/lib/agente/vigia'
 
 /**
@@ -9,24 +10,6 @@ import { aplicarDecisao, decidirVigia, lerEstadoVigia } from '@/lib/agente/vigia
  * `?teste=1` só manda uma mensagem de teste, para validar o bot/chat.
  */
 
-/** Estado da instância na Evolution ('open', 'close', ...); null se não deu para consultar. */
-async function estadoDaInstancia(): Promise<string | null> {
-  const apiUrl = process.env.EVOLUTION_API_URL
-  const apiKey = process.env.EVOLUTION_API_KEY
-  const instance = process.env.EVOLUTION_INSTANCE
-  if (!apiUrl || !apiKey || !instance) return null
-  try {
-    const res = await fetch(`${apiUrl}/instance/connectionState/${instance}`, {
-      headers: { apikey: apiKey },
-      signal: AbortSignal.timeout(8_000),
-    })
-    if (!res.ok) return null
-    const json = await res.json().catch(() => null)
-    return json?.instance?.state ?? null
-  } catch {
-    return null
-  }
-}
 
 export async function GET(request: NextRequest) {
   if (!verifyAgentKey(request)) {

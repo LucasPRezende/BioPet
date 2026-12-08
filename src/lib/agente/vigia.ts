@@ -45,6 +45,8 @@ export interface EstadoVigia {
   alertaAbertoEm: Date | null
   /** Último aviso enviado para o alerta atual. */
   ultimoAvisoEm: Date | null
+  /** O alerta atual foi aberto porque a instância caiu (`close`): recupera assim que ela volta a `open`. */
+  alertaPorQueda?: boolean
 }
 
 export interface EntradaVigia {
@@ -56,7 +58,7 @@ export interface EntradaVigia {
 
 export type DecisaoVigia =
   | { acao: 'nada'; silencioMin: number }
-  | { acao: 'alertar' | 'reavisar'; silencioMin: number; motivos: string[]; mensagem: string }
+  | { acao: 'alertar' | 'reavisar'; silencioMin: number; motivos: string[]; mensagem: string; queda?: boolean }
   | { acao: 'recuperou'; silencioMin: number; mensagem: string }
 
 /** Minutos de silêncio: desde o último webhook, ou desde que o app subiu. */
@@ -79,7 +81,11 @@ export function decidirVigia({ agora, estado, estadoInstancia }: EntradaVigia): 
   if (noHorario && silencioMin >= LIMITE_SILENCIO_MIN) {
     motivos.push(`nenhuma mensagem nem confirmação chega do WhatsApp há ${silencioMin} min`)
   }
-  if (noHorario && estadoInstancia !== null && estadoInstancia !== 'open') {
+  // Instância caída (`close`) é certeira e a IA fica surda na hora: avisa a
+  // qualquer momento (madrugada, domingo). Outros estados (`connecting`...) e
+  // "não consegui consultar" podem ser passageiros, então só em horário de atendimento.
+  const queda = estadoInstancia === 'close'
+  if (queda || (noHorario && estadoInstancia !== null && estadoInstancia !== 'open')) {
     motivos.push(`a instância do WhatsApp está "${estadoInstancia}" na Evolution`)
   }
   if (noHorario && estadoInstancia === null) {
@@ -90,9 +96,10 @@ export function decidirVigia({ agora, estado, estadoInstancia }: EntradaVigia): 
     const corpo =
       `🚨 BioPet: a IA pode estar sem receber mensagens.\n` +
       motivos.map(m => `• ${m}`).join('\n') +
-      `\n\nVerifique a conexão do WhatsApp (Evolution). Hora: ${hhmm(agora)}.`
+      `\n\nVerifique a conexão do WhatsApp (Evolution). Hora: ${hhmm(agora)}.` +
+      (queda ? `\n\nResponda aqui: /qr (QR para reconectar), /codigo (código de pareamento) ou /reiniciar.` : '')
 
-    if (!estado.alertaAbertoEm) return { acao: 'alertar', silencioMin, motivos, mensagem: corpo }
+    if (!estado.alertaAbertoEm) return { acao: 'alertar', silencioMin, motivos, mensagem: corpo, queda }
 
     const desdeUltimoAviso = estado.ultimoAvisoEm
       ? (agora.getTime() - estado.ultimoAvisoEm.getTime()) / MIN
@@ -103,9 +110,20 @@ export function decidirVigia({ agora, estado, estadoInstancia }: EntradaVigia): 
         silencioMin,
         motivos,
         mensagem: `⏰ Continua o problema desde ${hhmm(estado.alertaAbertoEm)}.\n` + corpo,
+        queda,
       }
     }
     return { acao: 'nada', silencioMin }
+  }
+
+  // Alerta aberto por queda da instância: a prova de recuperação é a instância
+  // voltar a `open` — vale a qualquer hora (de madrugada ninguém manda mensagem).
+  if (estado.alertaAbertoEm && estado.alertaPorQueda && estadoInstancia === 'open') {
+    return {
+      acao: 'recuperou',
+      silencioMin,
+      mensagem: `✅ BioPet: o WhatsApp reconectou (${hhmm(agora)}).`,
+    }
   }
 
   // Sem problema agora. Só encerra o alerta quando há prova de recuperação:
@@ -158,10 +176,13 @@ export function aplicarDecisao(decisao: DecisaoVigia, agora: Date = new Date()):
   if (decisao.acao === 'alertar') {
     e.alertaAbertoEm = agora
     e.ultimoAvisoEm = agora
+    e.alertaPorQueda = decisao.queda === true
   } else if (decisao.acao === 'reavisar') {
     e.ultimoAvisoEm = agora
+    if (decisao.queda) e.alertaPorQueda = true
   } else if (decisao.acao === 'recuperou') {
     e.alertaAbertoEm = null
     e.ultimoAvisoEm = null
+    e.alertaPorQueda = false
   }
 }
