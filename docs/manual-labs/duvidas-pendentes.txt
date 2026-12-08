@@ -10,7 +10,8 @@ Decidido:
 - Se a BioPet recebe o pagamento, o vet que coletou ganha 7% de comissão sobre o valor do exame (caso do vet que coleta e traz direto para a BioPet, sem passar pela clínica).
 - Se a clínica é a responsável pelo pagamento (ela envia o exame para a BioPet), ninguém recebe nada da BioPet: a clínica é quem paga o vet dela.
 Falta confirmar:
-1a. Pedido lançado como vet (o próprio vet paga a BioPet, com o preço de parceiro de 30%): se ele mesmo coletou, também ganha os 7%?
+1a. RESPONDIDO (Lucas): não ganha. O vet que solicita é tratado igual a uma clínica parceira (preço de parceiro, sem comissão de coleta).
+1d. Ideia em aberto: tirar a opção de o vet solicitar direto. O pedido viria só de duas formas: a clínica solicitou, ou foi direto com a BioPet (tutor). Vet sozinho, sem clínica, deixaria de existir como solicitante. Fica assim ou mantém o vet como solicitante? (Ligado ao item 8.)
 1b. Os 7% são sobre o valor que o cliente pagou? Se pagou no cartão (valor maior), a comissão é sobre o valor do cartão ou do PIX?
 1c. Quando quem coleta é a Andreza ou a Luciana, gera os 7% para elas ou não gera comissão?
 
@@ -46,7 +47,7 @@ Falta confirmar:
 7c. O link de cobrança pelo WhatsApp hoje tem um valor só. Ele passa a ser só PIX, ou a mensagem mostra os dois valores (PIX e cartão)?
 
 8. Vet que atende numa clínica
-Pedido lançado como vet é cobrado do vet, não da clínica. É isso mesmo?
+Pedido lançado como vet é cobrado do vet, não da clínica. É isso mesmo? (Se a ideia do item 1d for adiante, este item deixa de existir.)
 
 9. Resposta à cobrança
 A mensagem de cobrança sai pelo mesmo WhatsApp da assistente virtual. Se o cliente responder, quem responde é a IA.
