@@ -1,0 +1,82 @@
+LABS PARCEIROS - DÚVIDAS DE REGRA PARA VALIDAR
+Levantadas no teste do sistema (08/12/2026). Cada item diz como o sistema funciona hoje e o que precisa ser decidido.
+Itens 1, 2 e 7 já respondidos pela Luciana (08/12). Ainda não foram implementados no sistema.
+
+
+COLETA
+
+1. Valor para o vet que coletou - RESPONDIDO
+Decidido:
+- Se a BioPet recebe o pagamento, o vet que coletou ganha 7% de comissão sobre o valor do exame (caso do vet que coleta e traz direto para a BioPet, sem passar pela clínica).
+- Se a clínica é a responsável pelo pagamento (ela envia o exame para a BioPet), ninguém recebe nada da BioPet: a clínica é quem paga o vet dela.
+Falta confirmar:
+1a. Pedido lançado como vet (o próprio vet paga a BioPet, com o preço de parceiro de 30%): se ele mesmo coletou, também ganha os 7%?
+1b. Os 7% são sobre o valor que o cliente pagou? Se pagou no cartão (valor maior), a comissão é sobre o valor do cartão ou do PIX?
+1c. Quando quem coleta é a Andreza ou a Luciana, gera os 7% para elas ou não gera comissão?
+
+2. Coleta na Agenda - RESPONDIDO
+Decidido: quando a coleta é feita pela BioPet (Andreza ou Luciana), ela é marcada com horário e aparece na Agenda, para reservar um tempo específico. Quando o vet ou a clínica coleta, não vai para a Agenda.
+Falta confirmar:
+2a. Quanto tempo reservar para uma coleta?
+2b. A coleta ocupa o horário, ou seja, impede marcar outro exame no mesmo horário?
+
+
+RESULTADO DO EXAME
+
+3. Vet responsável
+Hoje o pedido não tem vet responsável. Só guarda um vet quando é ele quem paga (pedido lançado como vet). Pedido de tutor ou de clínica fica sem vet. Precisa ter? Quem: o vet que pediu, o que coletou ou o da BioPet que assina?
+
+4. Formato do resultado
+Hoje o sistema não guarda nem envia o resultado: "Resultado recebido" é só um botão que muda a etapa. O resultado vai como o laboratório manda (o PDF dele) ou é convertido para o padrão de laudo da BioPet?
+
+5. Como os labs mandam o resultado
+Por e-mail, portal com login, WhatsApp? Em PDF? Cada laboratório pode ser diferente.
+
+6. Automatizar?
+Depende das respostas 4 e 5. O mínimo seria anexar o PDF no pedido e o sistema mandar para o tutor/clínica pelo WhatsApp. Converter para o padrão BioPet é bem mais trabalho.
+
+
+PREÇO E COBRANÇA
+
+7. Margem de 50% e cartão - RESPONDIDO
+Decidido: os 50% valem para PIX e dinheiro. Débito e crédito têm valor maior (provavelmente margem de 60% a 70%), por causa da taxa da maquininha, com até 3x sem juros para o cliente. Funciona como um desconto para quem paga no PIX ou dinheiro, do mesmo jeito dos outros exames.
+Falta confirmar:
+7a. Qual a margem exata no cartão (60%, 65%, 70%)? Débito e crédito têm o mesmo valor?
+7b. Clínica e vet (margem de 30%) também pagam mais no cartão? Quanto?
+7c. O link de cobrança pelo WhatsApp hoje tem um valor só. Ele passa a ser só PIX, ou a mensagem mostra os dois valores (PIX e cartão)?
+
+8. Vet que atende numa clínica
+Pedido lançado como vet é cobrado do vet, não da clínica. É isso mesmo?
+
+9. Resposta à cobrança
+A mensagem de cobrança sai pelo mesmo WhatsApp da assistente virtual. Se o cliente responder, quem responde é a IA.
+
+10. Documento da fatura
+Sai sem o CNPJ e o PIX da BioPet.
+
+
+PEDIDO
+
+11. Exames não mudam depois de criado o pedido. Para trocar, é cancelar e lançar de novo.
+
+12. Exame que os dois laboratórios fazem: quem lança escolhe o laboratório. O sistema não escolhe sozinho o mais barato.
+
+
+TUBOS
+
+13. Hormonalle: nenhum tubo confirmado. Todos aparecem como "Conferir" até validar com o laboratório.
+
+14. Tabela da Labocani: 5 exames têm a cor do tubo diferente do material escrito. O D-dímero aparece como soro (o comum é citrato, tubo azul).
+
+15. Tubos e potes compartilhados: o PCR do painel diarreia divide o pote de fezes com o coprológico; na supressão, o tubo basal é separado do soro do perfil. O laboratório aceita assim?
+
+16. Corrigir o tubo no cadastro do exame muda também os pedidos em aberto, não só os novos.
+
+
+PAGAMENTO AO LABORATÓRIO E CADASTRO
+
+17. O pagamento ao laboratório aceita pagar só uma parte, ou valor zero. O "Desfazer" não guarda quem desfez.
+
+18. A Tecsa ainda aparece no cadastro, como inativa.
+
+19. A tabela da Labocani não traz o prazo dos exames, então esse campo fica vazio.
