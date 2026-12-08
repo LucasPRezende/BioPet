@@ -44,6 +44,7 @@ function deps(parcial: Partial<DepsComandos> = {}) {
     gerarCodigo: vi.fn(async (_n: string) => ({ ok: true as const, codigo: 'ABCD-1234' })),
     numeroDaInstancia: vi.fn(async () => '5524999999999' as string | null),
     reiniciar: vi.fn(async () => ({ ok: true as const })),
+    desconectar: vi.fn(async () => ({ ok: true as const })),
     responder: vi.fn(async (_t: string) => true),
     enviarFoto: vi.fn(async (_p: Buffer, _l: string) => true),
     ...parcial,
@@ -234,5 +235,51 @@ describe('reiniciar o container: dois passos', () => {
     await tratarUpdate(update('/reiniciar'), d)
     await tratarUpdate(update('/reiniciar_confirmar'), d)
     expect(d.responder.mock.calls.map(c => c[0]).join('\n')).toContain('permission denied')
+  })
+})
+
+describe('desconectar a sessão (caso "surda": open mas sem receber)', () => {
+  it('/desconectar só pede confirmação e avisa que derruba o WhatsApp', async () => {
+    const d = deps({ estadoInstancia: vi.fn(async () => 'open') })
+    await tratarUpdate(update('/desconectar'), d)
+    expect(d.desconectar).not.toHaveBeenCalled()
+    expect(d.responder.mock.calls[0][0]).toContain('/desconectar_confirmar')
+    expect(d.responder.mock.calls[0][0]).toContain('DESLIGA')
+  })
+
+  it('pedido + confirmação: desconecta uma vez e manda usar /qr', async () => {
+    const d = deps()
+    await tratarUpdate(update('/desconectar'), d)
+    await tratarUpdate(update('/desconectar_confirmar'), d)
+    await tratarUpdate(update('/desconectar_confirmar'), d)
+    expect(d.desconectar).toHaveBeenCalledTimes(1)
+    expect(d.responder.mock.calls[1][0]).toContain('/qr')
+  })
+
+  it('a confirmação do /reiniciar não autoriza desconectar, e vice-versa', async () => {
+    const d = deps()
+    await tratarUpdate(update('/reiniciar'), d)
+    await tratarUpdate(update('/desconectar_confirmar'), d)
+    expect(d.desconectar).not.toHaveBeenCalled()
+
+    zerarEstadoComandos()
+    await tratarUpdate(update('/desconectar'), d)
+    await tratarUpdate(update('/reiniciar_confirmar'), d)
+    expect(d.reiniciar).not.toHaveBeenCalled()
+  })
+
+  it('falha na Evolution volta como motivo', async () => {
+    const d = deps({ desconectar: vi.fn(async () => ({ ok: false as const, motivo: 'HTTP 500' })) })
+    await tratarUpdate(update('/desconectar'), d)
+    await tratarUpdate(update('/desconectar_confirmar'), d)
+    expect(d.responder.mock.calls[1][0]).toContain('HTTP 500')
+  })
+
+  it('estranho não consegue desconectar', async () => {
+    const d = deps()
+    const estranho = { from: { id: 999 }, chat: { id: 999, type: 'private' } }
+    await tratarUpdate(update('/desconectar', estranho), d)
+    await tratarUpdate(update('/desconectar_confirmar', estranho), d)
+    expect(d.desconectar).not.toHaveBeenCalled()
   })
 })

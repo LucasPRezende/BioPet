@@ -17,6 +17,7 @@ vi.mock('@/lib/evolution-admin', () => ({
   gerarCodigoPareamento: vi.fn(),
   numeroDaInstancia: vi.fn(),
   reiniciarContainerEvolution: vi.fn(),
+  desconectarInstancia: vi.fn(),
 }))
 
 import { POST } from '@/app/api/telegram/webhook/route'

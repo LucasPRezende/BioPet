@@ -6,6 +6,8 @@
  *   /reiniciar          pede confirmação para reiniciar o container da Evolution
  *   /reiniciar_confirmar  reinicia (só vale até 2 min depois do /reiniciar)
  *   /status             estado da instância
+ *   /desconectar        pede confirmação para encerrar a sessão (sessão "surda")
+ *   /desconectar_confirmar  desconecta; depois é preciso /qr ou /codigo
  *
  * Segurança: quem controla este chat consegue ligar um aparelho ao WhatsApp da
  * clínica. Por isso só o chat privado do TELEGRAM_CHAT_ID é atendido; qualquer
@@ -13,7 +15,9 @@
  * Tudo que fala com a rede entra por `deps`, para a regra ser testável.
  */
 
-export type NomeComando = 'qr' | 'codigo' | 'reiniciar' | 'reiniciar_confirmar' | 'status' | 'ajuda'
+export type NomeComando =
+  | 'qr' | 'codigo' | 'reiniciar' | 'reiniciar_confirmar'
+  | 'desconectar' | 'desconectar_confirmar' | 'status' | 'ajuda'
 
 export interface ComandoInterpretado {
   nome: NomeComando
@@ -40,6 +44,8 @@ const COMANDOS: Record<string, NomeComando> = {
   codigo: 'codigo',
   reiniciar: 'reiniciar',
   reiniciar_confirmar: 'reiniciar_confirmar',
+  desconectar: 'desconectar',
+  desconectar_confirmar: 'desconectar_confirmar',
   status: 'status',
   ajuda: 'ajuda',
   start: 'ajuda',
@@ -77,6 +83,7 @@ export interface DepsComandos {
   gerarCodigo: (numero: string) => Promise<{ ok: true; codigo: string } | { ok: false; motivo: string }>
   numeroDaInstancia: () => Promise<string | null>
   reiniciar: () => Promise<{ ok: true } | { ok: false; motivo: string }>
+  desconectar: () => Promise<{ ok: true } | { ok: false; motivo: string }>
   responder: (texto: string) => Promise<boolean>
   enviarFoto: (png: Buffer, legenda: string) => Promise<boolean>
 }
@@ -92,11 +99,13 @@ export type ResultadoTratamento =
 const CHAVE = '__biopetTelegramCmd'
 interface EstadoCmd {
   confirmacaoAte: number | null
+  /** Confirmação própria: um /reiniciar não pode autorizar um /desconectar. */
+  desconexaoAte: number | null
   vistos: number[]
 }
 function estadoCmd(): EstadoCmd {
   const g = globalThis as unknown as Record<string, EstadoCmd | undefined>
-  if (!g[CHAVE]) g[CHAVE] = { confirmacaoAte: null, vistos: [] }
+  if (!g[CHAVE]) g[CHAVE] = { confirmacaoAte: null, desconexaoAte: null, vistos: [] }
   return g[CHAVE]!
 }
 export function zerarEstadoComandos(): void {
@@ -108,7 +117,8 @@ const AJUDA =
   '/status — estado do WhatsApp\n' +
   '/qr — QR para reconectar\n' +
   '/codigo — código de pareamento (digitar no celular)\n' +
-  '/reiniciar — reinicia a Evolution (pede confirmação)'
+  '/reiniciar — reinicia a Evolution (pede confirmação)\n' +
+  '/desconectar — encerra a sessão para parear de novo (pede confirmação)'
 
 const LEGENDA_QR =
   'QR do WhatsApp da BioPet. No celular da clínica: WhatsApp → Aparelhos conectados → Conectar um aparelho. ' +
@@ -158,7 +168,7 @@ export async function tratarUpdate(update: TelegramUpdate, deps: DepsComandos): 
       if (estado === 'open') {
         await deps.responder(
           'O WhatsApp já está conectado (open) — não precisa de QR. ' +
-            'Se mesmo assim a IA não recebe mensagens, use /reiniciar.',
+            'Se mesmo assim a IA não recebe mensagens, tente /reiniciar; se não resolver, /desconectar e depois /qr.',
         )
         return 'qr'
       }
@@ -194,6 +204,32 @@ export async function tratarUpdate(update: TelegramUpdate, deps: DepsComandos): 
           '"Conectar com número de telefone" e digite o código. Vale por poucos minutos.',
       )
       return 'codigo'
+    }
+
+    case 'desconectar': {
+      e.desconexaoAte = agoraMs + JANELA_CONFIRMACAO_S * 1000
+      await deps.responder(
+        'Isso DESLIGA o WhatsApp da clínica: a IA para de receber e enviar até você escanear o QR ou digitar o código ' +
+          'no celular. Só faça com o celular da clínica à mão. ' +
+          `Para confirmar, mande /desconectar_confirmar em até ${JANELA_CONFIRMACAO_S / 60} minutos.`,
+      )
+      return 'desconectar'
+    }
+
+    case 'desconectar_confirmar': {
+      if (e.desconexaoAte === null || agoraMs > e.desconexaoAte) {
+        e.desconexaoAte = null
+        await deps.responder('Nada para confirmar (ou o prazo passou). Mande /desconectar primeiro.')
+        return 'desconectar_confirmar'
+      }
+      e.desconexaoAte = null
+      const r = await deps.desconectar()
+      await deps.responder(
+        r.ok
+          ? 'Sessão desconectada. Agora mande /qr (para escanear) ou /codigo (para digitar no celular).'
+          : `Não consegui desconectar: ${r.motivo}`,
+      )
+      return 'desconectar_confirmar'
     }
 
     case 'reiniciar': {

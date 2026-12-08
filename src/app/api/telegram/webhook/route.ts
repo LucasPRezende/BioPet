@@ -7,6 +7,7 @@ import {
   gerarCodigoPareamento,
   numeroDaInstancia,
   reiniciarContainerEvolution,
+  desconectarInstancia,
 } from '@/lib/evolution-admin'
 import { lerEstadoVigia, silencioEmMin } from '@/lib/agente/vigia'
 import { tratarUpdate, type TelegramUpdate } from '@/lib/agente/telegram-comandos'
@@ -57,6 +58,7 @@ export async function POST(request: NextRequest) {
       gerarCodigo: gerarCodigoPareamento,
       numeroDaInstancia,
       reiniciar: reiniciarContainerEvolution,
+      desconectar: desconectarInstancia,
       responder: enviarTelegram,
       enviarFoto: enviarFotoTelegram,
     })

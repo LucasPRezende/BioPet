@@ -178,7 +178,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 11.15 | Preço escrito junto com a chamada ao atendente não se perde: o sistema o recoloca na resposta final. | `lembrete-transferencia` | ✅ |
 | 11.16 | A IA sabe quem é o cliente (nome, pets, revisões) em **toda** mensagem; a oferta proativa de revisão é só na primeira. | `revisoes-disponiveis`, `agente/webhook` | ✅ |
 | 11.17 | Instância do WhatsApp caída (`close`) avisa por Telegram a **qualquer hora**; os demais alertas seguem só no horário de atendimento. Voltando a `open`, avisa que reconectou. | `vigia` | ✅ |
-| 11.18 | Comandos do Telegram (`/status`, `/qr`, `/codigo`, `/reiniciar` com confirmação) só para o chat privado do dono; a rota exige o segredo do webhook. | `telegram-comandos`, `telegram/webhook` | ✅ |
+| 11.18 | Comandos do Telegram (`/status`, `/qr`, `/codigo`; `/reiniciar` e `/desconectar` com confirmação própria) só para o chat privado do dono; a rota exige o segredo do webhook. | `telegram-comandos`, `telegram/webhook` | ✅ |
 
 ---
 

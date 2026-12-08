@@ -35,7 +35,7 @@ echo
 
 echo -n "menu de comandos: "
 curl -s -m 20 "https://api.telegram.org/bot$TOKEN/setMyCommands" \
-  --data-urlencode 'commands=[{"command":"status","description":"Estado do WhatsApp"},{"command":"qr","description":"QR para reconectar"},{"command":"codigo","description":"Codigo de pareamento"},{"command":"reiniciar","description":"Reiniciar a Evolution"}]' \
+  --data-urlencode 'commands=[{"command":"status","description":"Estado do WhatsApp"},{"command":"qr","description":"QR para reconectar"},{"command":"codigo","description":"Codigo de pareamento"},{"command":"reiniciar","description":"Reiniciar a Evolution"},{"command":"desconectar","description":"Desconectar para parear de novo"}]' \
   | sed 's/.*"ok":\(true\|false\).*/ok=\1/'
 echo
 

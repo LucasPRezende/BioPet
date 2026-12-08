@@ -11,6 +11,7 @@ import {
   estadoDaInstancia,
   nomeDoContainer,
   reiniciarContainerEvolution,
+  desconectarInstancia,
 } from '@/lib/evolution-admin'
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200, 1)])
@@ -128,5 +129,20 @@ describe('reiniciar o container', () => {
   it('erro do docker volta como motivo', async () => {
     execFile.mockImplementation((_c, _a, _o, cb) => cb(new Error('falhou'), '', 'permission denied'))
     expect(await reiniciarContainerEvolution()).toEqual({ ok: false, motivo: 'permission denied' })
+  })
+})
+
+describe('desconectarInstancia', () => {
+  it('faz DELETE no logout da instância', async () => {
+    fetchMock.mockResolvedValue({ ok: true })
+    expect(await desconectarInstancia()).toEqual({ ok: true })
+    expect(fetchMock.mock.calls[0][0]).toBe('http://evo/instance/logout/Biopet')
+    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE')
+  })
+  it('recusa da Evolution e falha de rede viram motivo', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 400 })
+    expect((await desconectarInstancia()).ok).toBe(false)
+    fetchMock.mockRejectedValue(new Error('rede'))
+    expect((await desconectarInstancia()).ok).toBe(false)
   })
 })

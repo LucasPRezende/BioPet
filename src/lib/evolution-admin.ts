@@ -93,6 +93,27 @@ export async function numeroDaInstancia(): Promise<string | null> {
   return digitos.length >= 10 ? digitos : null
 }
 
+/**
+ * Encerra a sessão do WhatsApp (desvincula o aparelho). Depois disso a instância
+ * fica fora do ar até um QR ou código de pareamento novo. Serve para a sessão
+ * "surda": aparece open mas não recebe nada (caso 04/11/2026).
+ */
+export async function desconectarInstancia(): Promise<{ ok: true } | { ok: false; motivo: string }> {
+  const cfg = config()
+  if (!cfg) return { ok: false, motivo: 'Evolution não configurada neste ambiente.' }
+  try {
+    const res = await fetch(`${cfg.apiUrl}/instance/logout/${cfg.instance}`, {
+      method: 'DELETE',
+      headers: { apikey: cfg.apiKey },
+      signal: AbortSignal.timeout(30_000),
+    })
+    if (!res.ok) return { ok: false, motivo: `A Evolution recusou a desconexão (HTTP ${res.status}).` }
+    return { ok: true }
+  } catch {
+    return { ok: false, motivo: 'A Evolution não respondeu ao pedido de desconexão.' }
+  }
+}
+
 const NOME_CONTAINER_VALIDO = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/
 
 /** Nome do container da Evolution; recusa valores com cara de comando. */
