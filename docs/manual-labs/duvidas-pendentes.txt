@@ -1,6 +1,6 @@
 LABS PARCEIROS - DÚVIDAS DE REGRA PARA VALIDAR
 Levantadas no teste do sistema (08/12/2026). Cada item diz como o sistema funciona hoje e o que precisa ser decidido.
-Itens 1, 2 e 7 já respondidos pela Luciana (08/12). Ainda não foram implementados no sistema.
+Itens 1, 2, 7 e 8 já respondidos (08/12). Ainda não foram implementados no sistema.
 
 
 COLETA
@@ -11,7 +11,8 @@ Decidido:
 - Se a clínica é a responsável pelo pagamento (ela envia o exame para a BioPet), ninguém recebe nada da BioPet: a clínica é quem paga o vet dela.
 Falta confirmar:
 1a. RESPONDIDO (Lucas): não ganha. O vet que solicita é tratado igual a uma clínica parceira (preço de parceiro, sem comissão de coleta).
-1d. Ideia em aberto: tirar a opção de o vet solicitar direto. O pedido viria só de duas formas: a clínica solicitou, ou foi direto com a BioPet (tutor). Vet sozinho, sem clínica, deixaria de existir como solicitante. Fica assim ou mantém o vet como solicitante? (Ligado ao item 8.)
+1d. RESPONDIDO (Lucas): vale a mesma regra que já existe no sistema para os outros exames. O vet não é responsável por pagar a BioPet. Ou a BioPet recebe (do tutor), ou a clínica é a responsável pelo pagamento. Não existe pedido feito direto pelo vet sem ser por uma clínica.
+(Para o sistema: hoje o pedido de lab ainda tem a opção "vet" como solicitante, com fatura do vet. Essa opção vai sair quando a regra for implementada.)
 1b. Os 7% são sobre o valor que o cliente pagou? Se pagou no cartão (valor maior), a comissão é sobre o valor do cartão ou do PIX?
 1c. Quando quem coleta é a Andreza ou a Luciana, gera os 7% para elas ou não gera comissão?
 
@@ -46,8 +47,8 @@ Falta confirmar:
 7b. Clínica e vet (margem de 30%) também pagam mais no cartão? Quanto?
 7c. O link de cobrança pelo WhatsApp hoje tem um valor só. Ele passa a ser só PIX, ou a mensagem mostra os dois valores (PIX e cartão)?
 
-8. Vet que atende numa clínica
-Pedido lançado como vet é cobrado do vet, não da clínica. É isso mesmo? (Se a ideia do item 1d for adiante, este item deixa de existir.)
+8. Vet que atende numa clínica - RESPONDIDO
+Não se aplica mais: o vet não pode ser o pagador (ver item 1d). Quem paga é a BioPet recebendo do tutor, ou a clínica.
 
 9. Resposta à cobrança
 A mensagem de cobrança sai pelo mesmo WhatsApp da assistente virtual. Se o cliente responder, quem responde é a IA.
