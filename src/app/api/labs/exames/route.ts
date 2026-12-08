@@ -15,6 +15,7 @@ import {
   validarCamposExame, exameSemPreco, enriquecerExame, casaBusca,
   type ExameLinha, type LabMargens,
 } from '@/lib/labs-catalogo'
+import { colunaFaltando } from '@/lib/lab-tubos-db'
 
 const CAMPOS_LAB =
   'id, nome, ativo, pagamento_modo, pagamento_dia_vencimento, pagamento_prazo_dias, margem_cliente_pct, margem_parceiro_pct, contato, observacoes'
@@ -50,13 +51,17 @@ export async function GET(request: NextRequest) {
   let labsQuery = supabase.from('lab_laboratorios').select(CAMPOS_LAB).order('nome')
   if (!incluirInativos) labsQuery = labsQuery.eq('ativo', true)
 
-  let examesQuery = supabase.from('lab_exames').select(CAMPOS_EXAME)
-  if (labId) examesQuery = examesQuery.eq('laboratorio_id', labId)
-  if (!incluirInativos) examesQuery = examesQuery.eq('ativo', true)
-  // Por categoria e nome: a ordem de inserção do seed não é a do PDF (o banco não garante)
-  examesQuery = examesQuery.order('laboratorio_id').order('categoria').order('nome')
+  const examesQuery = (campos: string) => {
+    let q2 = supabase.from('lab_exames').select(campos)
+    if (labId) q2 = q2.eq('laboratorio_id', labId)
+    if (!incluirInativos) q2 = q2.eq('ativo', true)
+    // Por categoria e nome: a ordem de inserção do seed não é a do PDF (o banco não garante)
+    return q2.order('laboratorio_id').order('categoria').order('nome')
+  }
 
-  const [labsRes, examesRes] = await Promise.all([labsQuery, examesQuery])
+  const [labsRes, examesComTubo] = await Promise.all([labsQuery, examesQuery(`${CAMPOS_EXAME}, tubos`)])
+  // Antes da v60 não existe a coluna tubos: segue só com a sugestão automática.
+  const examesRes = colunaFaltando(examesComTubo.error) ? await examesQuery(CAMPOS_EXAME) : examesComTubo
   if (labsRes.error || examesRes.error) {
     console.error('[labs/exames GET]', labsRes.error ?? examesRes.error)
     return NextResponse.json({ error: 'Erro ao carregar o catálogo.' }, { status: 500 })
@@ -69,11 +74,12 @@ export async function GET(request: NextRequest) {
   }))
   const labPorId = new Map<number, LabMargens>(laboratorios.map(l => [l.id as number, l as LabMargens]))
 
-  const exames = ((examesRes.data ?? []) as ExameLinha[])
+  const exames = ((examesRes.data ?? []) as unknown as ExameLinha[])
     // exame de lab inativo não entra em pedido novo (labPorId só tem os ativos)
     .filter(e => incluirInativos || labPorId.has(e.laboratorio_id))
     .filter(e => !q || casaBusca(e, q))
     .map(e => enriquecerExame(e, labPorId.get(e.laboratorio_id)))
+
 
   return NextResponse.json({ laboratorios, exames })
 }

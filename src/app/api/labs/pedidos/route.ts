@@ -26,6 +26,13 @@ function normalizar(s: string) {
 type Rel<T> = T | T[] | null
 const um = <T,>(r: Rel<T>): T | null => (Array.isArray(r) ? (r[0] ?? null) : r)
 
+/** Labs para onde o pedido vai (um pedido pode ter exames de mais de um lab). */
+function labsDoPedido(itens: { laboratorio_id: number; lab_laboratorios: Rel<{ nome: string }> }[]) {
+  const m = new Map<number, string>()
+  for (const i of itens) m.set(Number(i.laboratorio_id), um(i.lab_laboratorios)?.nome ?? `Lab #${i.laboratorio_id}`)
+  return Array.from(m.entries()).map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+
 // Lista os pedidos (mais novo primeiro) com filtros e o resumo de lucro do filtro.
 export async function GET(request: NextRequest) {
   const auth = await exigirAdmin(request)
@@ -37,6 +44,7 @@ export async function GET(request: NextRequest) {
   const de = sp.get('de') || ''
   const ate = sp.get('ate') || ''
   const q = (sp.get('q') || '').trim()
+  const labFiltro = sp.get('laboratorio_id') ? Number(sp.get('laboratorio_id')) : null
 
   if (status && !(STATUS_PEDIDO as readonly string[]).includes(status)) {
     return NextResponse.json({ error: 'Status inválido.' }, { status: 400 })
@@ -44,13 +52,16 @@ export async function GET(request: NextRequest) {
   if (statusPag && !(STATUS_PAGAMENTO as readonly string[]).includes(statusPag)) {
     return NextResponse.json({ error: 'Status de pagamento inválido.' }, { status: 400 })
   }
+  if (labFiltro !== null && (!Number.isInteger(labFiltro) || labFiltro <= 0)) {
+    return NextResponse.json({ error: 'Laboratório inválido.' }, { status: 400 })
+  }
   if ((de && !DATA_RE.test(de)) || (ate && !DATA_RE.test(ate))) {
     return NextResponse.json({ error: 'Data inválida (use AAAA-MM-DD).' }, { status: 400 })
   }
 
   let query = supabase
     .from('pedido_lab')
-    .select(`${PEDIDO_COLS}, tutores(nome, telefone), pets(nome), clinicas(nome), veterinarios(nome), pedido_lab_item(id)`)
+    .select(`${PEDIDO_COLS}, tutores(nome, telefone), pets(nome), clinicas(nome), veterinarios(nome), pedido_lab_item(id, laboratorio_id, lab_laboratorios(nome))`)
     .order('criado_em', { ascending: false })
     .limit(2000)
 
@@ -69,7 +80,7 @@ export async function GET(request: NextRequest) {
     pets: Rel<{ nome: string | null }>
     clinicas: Rel<{ nome: string | null }>
     veterinarios: Rel<{ nome: string | null }>
-    pedido_lab_item: { id: number }[] | null
+    pedido_lab_item: { id: number; laboratorio_id: number; lab_laboratorios: Rel<{ nome: string }> }[] | null
   }
 
   let pedidos = ((data ?? []) as Linha[]).map(({ pedido_lab_item, ...p }) => ({
@@ -81,8 +92,11 @@ export async function GET(request: NextRequest) {
     clinicas: um(p.clinicas),
     veterinarios: um(p.veterinarios),
     qtd_itens: (pedido_lab_item ?? []).length,
+    labs: labsDoPedido(pedido_lab_item ?? []),
     lucro: lucroPedido(p),
   }))
+
+  if (labFiltro !== null) pedidos = pedidos.filter(p => p.labs.some(l => l.id === labFiltro))
 
   if (q) {
     const alvo = normalizar(q)

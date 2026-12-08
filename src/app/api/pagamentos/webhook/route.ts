@@ -3,6 +3,8 @@ import { MercadoPagoConfig, Payment } from 'mercadopago'
 import { supabase } from '@/lib/supabase'
 import { sendWhatsAppText } from '@/lib/evolution'
 import { normalizeTelefone } from '@/lib/telefone'
+import { pedidoIdDaReferencia } from '@/lib/lab-cobranca'
+import { baixarPedidoLabPeloMp } from '@/lib/lab-webhook'
 
 function getMpClient() {
   return new MercadoPagoConfig({ accessToken: (process.env.MP_ACCESS_TOKEN ?? '').trim() })
@@ -58,6 +60,13 @@ export async function POST(request: NextRequest) {
       const payment = await new Payment(getMpClient()).get({ id: String(dataId) })
 
       if (payment.status === 'approved' && payment.external_reference) {
+        // Pedido de Labs Parceiros (link mandado pelo WhatsApp): baixa própria.
+        const pedidoLabId = pedidoIdDaReferencia(payment.external_reference)
+        if (pedidoLabId) {
+          await baixarPedidoLabPeloMp(pedidoLabId, payment)
+          return response
+        }
+
         const agendamentoId = Number(
           payment.external_reference.replace('biopet-agendamento-', '')
         )

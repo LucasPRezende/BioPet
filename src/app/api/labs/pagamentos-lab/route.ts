@@ -4,7 +4,7 @@ import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import { parseMoeda } from '@/lib/moeda'
 import { agruparAPagar, dataSP, round2, FORMAS_PAGAMENTO } from '@/lib/lab-financeiro'
 import {
-  STATUS_DEVE_AO_LAB, buscarPorIds, carregarAPagar, carregarLabs, dataValida, num, rotuloReferencia,
+  STATUS_DEVE_AO_LAB, buscarPorIds, carregarAPagar, carregarLabs, dataValida, num, resumirExames, rotuloReferencia,
 } from '@/lib/lab-pagar-db'
 
 // Pagamento da BioPet aos labs parceiros sem frete (Labocani, Hormonalle).
@@ -46,8 +46,8 @@ export async function GET(request: NextRequest) {
 
     const pagIds = (pags ?? []).map(p => Number(p.id))
     const itensPagos = pagIds.length
-      ? await buscarPorIds<{ id: number; pedido_id: number; pagamento_lab_id: number }>(pagIds, l => supabase
-        .from('pedido_lab_item').select('id, pedido_id, pagamento_lab_id').in('pagamento_lab_id', l).order('id'))
+      ? await buscarPorIds<{ id: number; pedido_id: number; pagamento_lab_id: number; nome: string | null; custo_snapshot: number | string }>(pagIds, l => supabase
+        .from('pedido_lab_item').select('id, pedido_id, pagamento_lab_id, nome, custo_snapshot').in('pagamento_lab_id', l).order('id'))
       : []
     const autorIds = Array.from(new Set((pags ?? []).map(p => p.registrado_por).filter(Boolean))) as number[]
     const { data: autores } = autorIds.length
@@ -68,6 +68,7 @@ export async function GET(request: NextRequest) {
         laboratorio_nome:  labNome.get(Number(p.laboratorio_id)) ?? `Lab #${p.laboratorio_id}`,
         referencia_label:  rotuloReferencia(String(p.referencia)),
         qtd_exames:        itens.length,
+        exames:            resumirExames(itens),
         pedido_ids:        Array.from(new Set(itens.map(i => Number(i.pedido_id)))).sort((a, b) => a - b),
         registrado_por_nome: p.registrado_por ? autorNome.get(Number(p.registrado_por)) ?? null : null,
       }

@@ -153,6 +153,33 @@ describe('POST /api/pagamentos/webhook — assinatura e idempotência atômica',
     expect(String((sendWhatsAppMock.mock.calls[0] as unknown[])[1])).toContain('Pagamento confirmado!')
   })
 
+  it('referência biopet-pedidolab-<id> dá baixa no pedido de lab, não em agendamento', async () => {
+    fake.tabelas.agendamentos = [{ id: 7, mp_payment_id: null, valor: 60 }]
+    fake.tabelas.pedido_lab = [{
+      id: 7, status: 'aberto', status_pagamento: 'pendente', forma_cobranca: 'na_hora',
+      mp_payment_id: null, valor_total: 60, cobranca_telefone: '24999990000',
+    }]
+    mockPaymentData = {
+      id: 555, status: 'approved', external_reference: 'biopet-pedidolab-7',
+      transaction_amount: 60, payment_method_id: 'pix',
+    }
+
+    const sig = await assinarWebhook('segredo-webhook-teste', '555')
+    const req = new NextRequest('http://localhost/api/pagamentos/webhook?data.id=555', {
+      method: 'POST',
+      headers: { 'x-signature': sig, 'x-request-id': 'req-1' },
+      body: JSON.stringify({ type: 'payment', data: { id: '555' } }),
+    })
+    const res = await WEBHOOK_MP(req)
+    expect(res.status).toBe(200)
+    expect(fake.updatesDe('agendamentos')).toHaveLength(0)
+    const baixas = fake.updatesDe('pedido_lab')
+    expect(baixas).toHaveLength(1)
+    expect(baixas[0]).toMatchObject({ status_pagamento: 'pago', mp_payment_id: '555', forma_pagamento: 'pix' })
+    expect(fake.insertsEm('notificacoes')).toHaveLength(1)
+    expect(sendWhatsAppMock).toHaveBeenCalledTimes(1)
+  })
+
   it('não duplica notificação nem WhatsApp quando outra execução já reivindicou mp_payment_id concorrentemente', async () => {
     const row = {
       id: 10,

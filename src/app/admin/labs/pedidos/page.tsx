@@ -16,6 +16,7 @@ interface PedidoLinha {
   custo_total:      number
   lucro:            number
   qtd_itens:        number
+  labs:             { id: number; nome: string }[]
   fatura_id:        number | null
   tutores:          { nome: string | null; telefone: string | null } | null
   pets:             { nome: string | null } | null
@@ -77,7 +78,16 @@ export default function PedidosLabPage() {
   const [de,        setDe]        = useState('')
   const [ate,       setAte]       = useState('')
   const [busca,     setBusca]     = useState('')
+  const [labId,     setLabId]     = useState('')
+  const [labsOpcoes, setLabsOpcoes] = useState<{ id: number; nome: string }[]>([])
   const [buscaDebounced, setBuscaDebounced] = useState('')
+
+  useEffect(() => {
+    fetch('/api/labs/laboratorios').then(r => r.json()).then(d => {
+      const lista = (d.laboratorios ?? d ?? []) as { id: number; nome: string; ativo?: boolean }[]
+      if (Array.isArray(lista)) setLabsOpcoes(lista.filter(l => l.ativo !== false).map(l => ({ id: l.id, nome: l.nome })))
+    }).catch(() => {})
+  }, [])
 
   useEffect(() => {
     const t = setTimeout(() => setBuscaDebounced(busca.trim()), 300)
@@ -92,6 +102,7 @@ export default function PedidosLabPage() {
     if (de) qs.set('de', de)
     if (ate) qs.set('ate', ate)
     if (buscaDebounced) qs.set('q', buscaDebounced)
+    if (labId) qs.set('laboratorio_id', labId)
     try {
       const res = await fetch(`/api/labs/pedidos?${qs.toString()}`)
       const d = await res.json()
@@ -102,11 +113,11 @@ export default function PedidosLabPage() {
     } finally {
       setLoading(false)
     }
-  }, [status, statusPag, de, ate, buscaDebounced])
+  }, [status, statusPag, de, ate, buscaDebounced, labId])
 
   useEffect(() => { carregar() }, [carregar])
 
-  const temFiltro = !!(status || statusPag || de || ate || busca)
+  const temFiltro = !!(status || statusPag || de || ate || busca || labId)
 
   return (
     <main className="max-w-6xl mx-auto px-4 py-8 space-y-6">
@@ -132,6 +143,13 @@ export default function PedidosLabPage() {
             </select>
           </div>
           <div>
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1">Laboratório</p>
+            <select value={labId} onChange={e => setLabId(e.target.value)} className={SELECT}>
+              <option value="">Todos</option>
+              {labsOpcoes.map(l => <option key={l.id} value={l.id}>{l.nome}</option>)}
+            </select>
+          </div>
+          <div>
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1">Pagamento</p>
             <select value={statusPag} onChange={e => setStatusPag(e.target.value)} className={SELECT}>
               <option value="">Todos</option>
@@ -153,7 +171,7 @@ export default function PedidosLabPage() {
           </div>
           {temFiltro && (
             <button type="button"
-              onClick={() => { setStatus(''); setStatusPag(''); setDe(''); setAte(''); setBusca('') }}
+              onClick={() => { setStatus(''); setStatusPag(''); setDe(''); setAte(''); setBusca(''); setLabId('') }}
               className="text-xs text-gray-400 hover:text-[#19202d] px-2 py-2">
               Limpar filtros
             </button>
@@ -195,6 +213,7 @@ export default function PedidosLabPage() {
                   <th className={`${TH} text-left`}>#</th>
                   <th className={`${TH} text-left`}>Data</th>
                   <th className={`${TH} text-left`}>Responsável / Pet</th>
+                  <th className={`${TH} text-left`}>Vai para</th>
                   <th className={`${TH} text-left`}>Origem</th>
                   <th className={`${TH} text-center`}>Exames</th>
                   <th className={`${TH} text-right`}>Valor</th>
@@ -220,6 +239,15 @@ export default function PedidosLabPage() {
                           <p className="font-medium text-[#19202d]">{p.tutores?.nome ?? '—'}</p>
                           <p className="text-[11px] text-gray-400">{p.pets?.nome ?? '—'}</p>
                         </Link>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1">
+                          {(p.labs ?? []).map(l => (
+                            <span key={l.id} className="text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-full bg-[#8a6e36]/10 text-[#8a6e36] whitespace-nowrap">
+                              {l.nome}
+                            </span>
+                          ))}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-gray-600">{origemTexto(p)}</td>
                       <td className="px-4 py-3 text-center text-gray-600">{p.qtd_itens}</td>

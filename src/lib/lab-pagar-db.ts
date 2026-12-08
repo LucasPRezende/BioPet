@@ -125,6 +125,29 @@ export interface PedidoDoGrupo {
   pet_nome:    string | null
   custo:       number   // soma do custo dos itens deste pedido no grupo
   qtd_exames:  number
+  exames:      { nome: string; custo: number }[]
+}
+
+export interface ExameResumo {
+  nome:        string
+  qtd:         number
+  custo_total: number
+}
+
+/**
+ * Exames feitos no lab, juntando os iguais: "3× Hemograma — R$ 60,00".
+ * Ordem: mais feitos primeiro, depois pelo nome.
+ */
+export function resumirExames(itens: { nome: string | null; custo_snapshot: number | string }[]): ExameResumo[] {
+  const m = new Map<string, ExameResumo>()
+  for (const i of itens) {
+    const nome = (i.nome ?? '').trim() || 'Exame sem nome'
+    const r = m.get(nome) ?? { nome, qtd: 0, custo_total: 0 }
+    r.qtd++
+    r.custo_total = round2(r.custo_total + num(i.custo_snapshot))
+    m.set(nome, r)
+  }
+  return Array.from(m.values()).sort((a, b) => b.qtd - a.qtd || a.nome.localeCompare(b.nome, 'pt-BR'))
 }
 
 export interface GrupoAPagarDetalhado extends GrupoAPagar {
@@ -134,6 +157,7 @@ export interface GrupoAPagarDetalhado extends GrupoAPagar {
   vencido:          boolean
   qtd_exames:       number
   pedidos:          PedidoDoGrupo[]
+  exames:           ExameResumo[]
 }
 
 export interface TotaisAPagar {
@@ -162,10 +186,10 @@ export async function carregarAPagar(hoje: string, labs?: LabInfo[]): Promise<{
   // 1) itens ainda não pagos ao lab (inclui itens de pedidos ainda não enviados;
   //    o filtro de status vem na 2ª consulta)
   const itens = await buscarTodos<{
-    id: number; pedido_id: number; laboratorio_id: number; custo_snapshot: number | string
+    id: number; pedido_id: number; laboratorio_id: number; custo_snapshot: number | string; nome: string | null
   }>(() => supabase
     .from('pedido_lab_item')
-    .select('id, pedido_id, laboratorio_id, custo_snapshot')
+    .select('id, pedido_id, laboratorio_id, custo_snapshot, nome')
     .is('pagamento_lab_id', null)
     .order('id'))
 
@@ -206,6 +230,7 @@ export async function carregarAPagar(hoje: string, labs?: LabInfo[]): Promise<{
 
   const labPorId = new Map(listaLabs.map(l => [l.id, l]))
   const itemPorId = new Map(aPagar.map(i => [i.id, i]))
+  const nomeDoItem = new Map(itens.map(i => [Number(i.id), i.nome]))
 
   const grupos: GrupoAPagarDetalhado[] = agruparAPagar(aPagar, listaLabs).map(g => {
     const lab = labPorId.get(g.laboratorio_id)!
@@ -222,11 +247,13 @@ export async function carregarAPagar(hoje: string, labs?: LabInfo[]): Promise<{
           pet_nome:   ped.pet_id ? petNome.get(Number(ped.pet_id)) ?? null : null,
           custo:      0,
           qtd_exames: 0,
+          exames:     [],
         }
         porPedido.set(it.pedido_id, pg)
       }
       pg.custo = round2(pg.custo + it.custo_snapshot)
       pg.qtd_exames++
+      pg.exames.push({ nome: nomeDoItem.get(itemId) ?? 'Exame sem nome', custo: it.custo_snapshot })
     }
     return {
       ...g,
@@ -236,6 +263,9 @@ export async function carregarAPagar(hoje: string, labs?: LabInfo[]): Promise<{
       vencido:          g.vencimento < hoje,
       qtd_exames:       g.item_ids.length,
       pedidos:          Array.from(porPedido.values()).sort((a, b) => a.id - b.id),
+      exames:           resumirExames(g.item_ids.map(id => ({
+        nome: nomeDoItem.get(id) ?? null, custo_snapshot: itemPorId.get(id)!.custo_snapshot,
+      }))),
     }
   })
 

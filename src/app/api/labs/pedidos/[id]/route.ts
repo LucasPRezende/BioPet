@@ -3,6 +3,10 @@ import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import { podeCancelar, transicaoValida, STATUS_PEDIDO } from '@/lib/lab-financeiro'
 import { ITEM_COLS, lucroPedido, PEDIDO_COLS } from '@/lib/lab-pedidos-db'
+import { planoDeTubos, type ItemDoPedido } from '@/lib/lab-tubos-db'
+import { resumoTubos, type RecipienteColeta } from '@/lib/lab-tubos'
+import { expirarLinkDoPedido } from '@/lib/lab-mp'
+import { destinatarioCobranca, podeCobrar } from '@/lib/lab-cobranca'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +31,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const { data, error } = await supabase
     .from('pedido_lab')
-    .select(`${PEDIDO_COLS}, tutores(nome, telefone), pets(nome, especie), clinicas(nome), veterinarios(nome), lab_fatura!fatura_id(id, status, vencimento), pedido_lab_item(${ITEM_COLS}, lab_laboratorios(nome))`)
+    .select(`${PEDIDO_COLS}, tutores(nome, telefone), pets(nome, especie), clinicas(nome, telefone), veterinarios(nome, whatsapp), lab_fatura!fatura_id(id, status, vencimento), pedido_lab_item(${ITEM_COLS}, lab_laboratorios(nome))`)
     .eq('id', pedidoId)
     .maybeSingle()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
@@ -43,9 +47,42 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }))
     .sort((a, b) => Number(a.id) - Number(b.id))
 
+  // Plano de tubos: sugestão do sistema (não trava a tela se falhar).
+  let tubos: RecipienteColeta[] = []
+  let erroTubos: string | null = null
+  try {
+    tubos = await planoDeTubos(itens as unknown as ItemDoPedido[])
+  } catch (e) {
+    erroTubos = e instanceof Error ? e.message : 'Erro ao montar os tubos.'
+  }
+
+  // Cobrança pelo WhatsApp: estado do link (colunas da v60; sem elas, null).
+  const { data: link, error: errLink } = await supabase
+    .from('pedido_lab')
+    .select('mp_init_point, mp_payment_id, cobranca_enviada_em, cobranca_telefone')
+    .eq('id', pedidoId)
+    .maybeSingle()
+  const pode = podeCobrar(data)
+  const dest = destinatarioCobranca(data, {
+    tutor: um(data.tutores), clinica: um(data.clinicas), vet: um(data.veterinarios),
+  })
+  const cobranca = {
+    disponivel:   !errLink,
+    pode_cobrar:  pode.ok && dest.ok,
+    motivo:       !pode.ok ? pode.motivo : !dest.ok ? dest.motivo : null,
+    destinatario: dest.ok ? dest.destinatario : null,
+    link:         link?.mp_init_point ?? null,
+    pago_pelo_mp: !!link?.mp_payment_id,
+    enviada_em:   link?.cobranca_enviada_em ?? null,
+  }
+
   const { pedido_lab_item: _itens, lab_fatura, ...resto } = data
   void _itens
   return NextResponse.json({
+    cobranca,
+    tubos,
+    resumo_tubos: resumoTubos(tubos),
+    erro_tubos: erroTubos,
     ...resto,
     valor_total: Number(data.valor_total),
     custo_total: Number(data.custo_total),
@@ -126,6 +163,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!gravado || gravado.length === 0) {
     return NextResponse.json({ error: 'O pedido mudou enquanto você editava. Recarregue a página.' }, { status: 409 })
   }
+
+  // Cancelado: o link de pagamento mandado pelo WhatsApp para de valer.
+  if (novoStatus === 'cancelado') await expirarLinkDoPedido(pedidoId)
 
   return NextResponse.json({ ok: true, id: pedidoId, ...patch })
 }

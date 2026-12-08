@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
+import { TUBOS, type TipoTubo } from '@/lib/lab-tubos'
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 
@@ -42,6 +43,29 @@ interface Pedido {
   veterinarios:     { nome: string | null } | null
   fatura:           { id: number; status: string; vencimento: string } | null
   itens:            PedidoItem[]
+  tubos:            Recipiente[]
+  resumo_tubos:     string
+  erro_tubos:       string | null
+  cobranca:         Cobranca
+}
+
+interface Recipiente {
+  laboratorio_id: number
+  lab_nome:       string
+  tubo:           TipoTubo | null
+  amostra:        string | null
+  exames:         string[]
+  conferir:       boolean
+}
+
+interface Cobranca {
+  disponivel:   boolean
+  pode_cobrar:  boolean
+  motivo:       string | null
+  destinatario: { tipo: 'tutor' | 'clinica' | 'vet'; nome: string; telefone: string } | null
+  link:         string | null
+  pago_pelo_mp: boolean
+  enviada_em:   string | null
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -113,6 +137,9 @@ export default function PedidoLabDetalhePage() {
   const [observacoes, setObservacoes] = useState('')
   const [salvandoObs, setSalvandoObs] = useState(false)
   const [obsSalva,    setObsSalva]    = useState(false)
+  const [cobrando,    setCobrando]    = useState(false)
+  const [avisoCobranca, setAvisoCobranca] = useState('')
+  const [mensagemManual, setMensagemManual] = useState<string | null>(null)
 
   const carregar = useCallback(async () => {
     setLoading(true)
@@ -161,6 +188,29 @@ export default function PedidoLabDetalhePage() {
   function desfazerPagamento() {
     if (!confirm('Desfazer o pagamento? O pedido volta a ficar pendente.')) return
     chamar(`/api/labs/pedidos/${id}/pagamento`, 'DELETE')
+  }
+
+  async function cobrarWhatsApp() {
+    if (!pedido) return
+    const dest = pedido.cobranca.destinatario
+    const jaEnviada = !!pedido.cobranca.enviada_em
+    if (!confirm(`${jaEnviada ? 'Reenviar' : 'Enviar'} a cobrança de ${brl(pedido.valor_total)} pelo WhatsApp para ${dest?.nome ?? 'o pagador'}?`)) return
+    setCobrando(true); setErro(''); setAvisoCobranca(''); setMensagemManual(null)
+    try {
+      const res = await fetch(`/api/labs/pedidos/${id}/cobranca`, { method: 'POST' })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setErro(d.error ?? 'Não foi possível enviar a cobrança.')
+        if (d.mensagem) setMensagemManual(d.mensagem)
+      } else {
+        setAvisoCobranca(`Cobrança enviada para ${d.destinatario?.nome ?? 'o pagador'}. A baixa é automática quando pagarem.`)
+      }
+      await carregar()
+    } catch {
+      setErro('Não foi possível enviar a cobrança.')
+    } finally {
+      setCobrando(false)
+    }
   }
 
   async function salvarObservacoes() {
@@ -257,6 +307,53 @@ export default function PedidoLabDetalhePage() {
             </div>
           </div>
 
+          {/* Tubos de coleta */}
+          {!cancelado && (
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Tubos de coleta (sugestão)</p>
+                  {pedido.resumo_tubos && <p className="text-xs text-gray-500 mt-0.5">{pedido.resumo_tubos}</p>}
+                </div>
+                {pedido.tubos.length > 0 && (
+                  <a href={`/api/labs/pedidos/${pedido.id}/etiquetas`} target="_blank" rel="noopener noreferrer"
+                    className="bg-[#19202d] hover:bg-[#232d3f] text-white font-semibold px-4 py-2 rounded-lg text-sm transition">
+                    Imprimir etiquetas (10x15)
+                  </a>
+                )}
+              </div>
+              {pedido.erro_tubos && <p className="text-xs text-red-600 mb-2">Não deu para montar os tubos: {pedido.erro_tubos}</p>}
+              {Array.from(new Set(pedido.tubos.map(r => r.lab_nome))).map(lab => (
+                <div key={lab} className="mb-3 last:mb-0">
+                  <p className="text-xs font-bold text-[#8a6e36] mb-1.5">Vai para {lab}</p>
+                  <div className="space-y-1.5">
+                    {pedido.tubos.filter(r => r.lab_nome === lab).map((r, i) => (
+                      <div key={i} className="flex items-start gap-2 text-sm border border-gray-100 rounded-lg px-3 py-2">
+                        <span className="mt-1 h-3 w-3 rounded-full shrink-0" style={{ background: r.tubo ? TUBOS[r.tubo].cor : '#d1d5db' }} />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-[#19202d]">
+                            {r.tubo ? TUBOS[r.tubo].rotulo : 'Tubo a definir'}
+                            {r.amostra && <span className="ml-2 text-[11px] font-bold border border-gray-300 rounded px-1.5 py-0.5">Amostra {r.amostra}</span>}
+                          </p>
+                          <p className="text-xs text-gray-500">{r.exames.join(' · ')}</p>
+                        </div>
+                        {r.conferir && (
+                          <span title="Tubo deduzido pela categoria do exame (ou sem pista). Confira e, se precisar, corrija no catálogo."
+                            className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 whitespace-nowrap">
+                            Conferir
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <p className="text-[11px] text-gray-400 mt-3">
+                O sistema deduz o tubo pelo nome e pela categoria do exame. Exame de labs diferentes nunca divide tubo. Para corrigir um exame, edite o tubo no Catálogo.
+              </p>
+            </div>
+          )}
+
           {/* Andamento */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Andamento</p>
@@ -346,16 +443,55 @@ export default function PedidoLabDetalhePage() {
                   Pago por {formaLabel(pedido.forma_pagamento)}
                   {pedido.pago_em && <span className="text-xs text-gray-400"> em {fmtDataHora(pedido.pago_em)}</span>}
                 </p>
-                <button type="button" onClick={desfazerPagamento} disabled={acao}
-                  className="text-xs font-semibold text-red-500 hover:text-red-700 transition disabled:opacity-40">
-                  Desfazer pagamento
-                </button>
+                {pedido.cobranca.pago_pelo_mp ? (
+                  <p className="text-xs text-gray-400">Pago pelo link do Mercado Pago. Estorno, só pelo painel do Mercado Pago.</p>
+                ) : (
+                  <button type="button" onClick={desfazerPagamento} disabled={acao}
+                    className="text-xs font-semibold text-red-500 hover:text-red-700 transition disabled:opacity-40">
+                    Desfazer pagamento
+                  </button>
+                )}
               </div>
             ) : cancelado ? (
               <p className="text-sm text-gray-400">Pedido cancelado.</p>
             ) : pedido.status_pagamento === 'pendente' ? (
               <div className="space-y-2">
                 <p className="text-xs text-gray-500">Paga na hora — {brl(pedido.valor_total)} de {pagadorNome(pedido)}.</p>
+
+                <div className="rounded-lg border border-green-100 bg-green-50/50 p-3 space-y-2">
+                  <p className="text-xs font-semibold text-green-800">Cobrar pelo WhatsApp</p>
+                  {!pedido.cobranca.disponivel ? (
+                    <p className="text-xs text-gray-500">Disponível depois que a migration v60 rodar no banco.</p>
+                  ) : pedido.cobranca.destinatario ? (
+                    <p className="text-xs text-gray-600">
+                      Para {pedido.cobranca.destinatario.nome} ({pedido.cobranca.destinatario.telefone}), com link do Mercado Pago (PIX ou cartão). A baixa é automática.
+                    </p>
+                  ) : (
+                    <p className="text-xs text-amber-700">{pedido.cobranca.motivo}</p>
+                  )}
+                  {pedido.cobranca.enviada_em && (
+                    <p className="text-[11px] text-gray-500">Enviada em {fmtDataHora(pedido.cobranca.enviada_em)}</p>
+                  )}
+                  {pedido.cobranca.disponivel && pedido.cobranca.pode_cobrar && (
+                    <button type="button" onClick={cobrarWhatsApp} disabled={cobrando || acao}
+                      className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2 rounded-lg text-sm transition disabled:opacity-40">
+                      {cobrando ? 'Enviando...' : pedido.cobranca.enviada_em ? 'Reenviar cobrança' : 'Enviar cobrança'}
+                    </button>
+                  )}
+                  {pedido.cobranca.link && (
+                    <button type="button" onClick={() => { navigator.clipboard.writeText(pedido.cobranca.link ?? ''); setAvisoCobranca('Link copiado.') }}
+                      className="text-[11px] font-semibold text-green-800 hover:underline">
+                      Copiar link de pagamento
+                    </button>
+                  )}
+                  {avisoCobranca && <p className="text-[11px] text-green-700">{avisoCobranca}</p>}
+                  {mensagemManual && (
+                    <textarea readOnly value={mensagemManual} rows={6}
+                      className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-[11px] bg-white" />
+                  )}
+                </div>
+
+                <p className="text-[11px] text-gray-400 pt-1">Ou, se pagou no balcão:</p>
                 <select value={forma} onChange={e => setForma(e.target.value)}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#8a6e36]">
                   {FORMAS.map(f => <option key={f.v} value={f.v}>{f.label}</option>)}

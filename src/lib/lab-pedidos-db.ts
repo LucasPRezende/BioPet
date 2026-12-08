@@ -154,11 +154,14 @@ export function podeDesfazerPagamento(p: {
   forma_cobranca: string
   status_pagamento: string
   fatura_id: number | null
+  mp_payment_id?: string | null
 }): { ok: true } | { ok: false; motivo: string } {
   if (p.forma_cobranca !== 'na_hora' || p.fatura_id !== null) {
     return { ok: false, motivo: 'Pedido de fatura: o pagamento se desfaz pela fatura.' }
   }
   if (p.status_pagamento !== 'pago') return { ok: false, motivo: 'Pedido não está pago.' }
+  // Pago pelo link: o dinheiro está no Mercado Pago; desfazer aqui não devolve nada.
+  if (p.mp_payment_id) return { ok: false, motivo: 'Pago pelo Mercado Pago: o estorno é feito no painel do Mercado Pago.' }
   return { ok: true }
 }
 

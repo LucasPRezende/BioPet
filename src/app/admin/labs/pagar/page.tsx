@@ -22,7 +22,10 @@ interface PedidoGrupo {
   pet_nome:   string | null
   custo:      number
   qtd_exames: number
+  exames:     { nome: string; custo: number }[]
 }
+
+interface ExameResumo { nome: string; qtd: number; custo_total: number }
 
 interface Grupo {
   laboratorio_id:   number
@@ -35,6 +38,7 @@ interface Grupo {
   qtd_exames:       number
   item_ids:         number[]
   pedidos:          PedidoGrupo[]
+  exames:           ExameResumo[]
 }
 
 interface Pagamento {
@@ -50,6 +54,7 @@ interface Pagamento {
   forma_pagamento:     string | null
   observacoes:         string | null
   qtd_exames:          number
+  exames:              ExameResumo[]
   pedido_ids:          number[]
   registrado_por_nome: string | null
 }
@@ -91,6 +96,22 @@ function regraLab(l: LabResumo) {
       : 'por pedido, à vista no envio'
   }
   return `mensal, vence dia ${l.pagamento_dia_vencimento ?? 10} do mês seguinte`
+}
+
+/** Exames feitos no lab, juntando os iguais (3× Hemograma). */
+function ListaExames({ exames, compacta = false }: { exames: ExameResumo[]; compacta?: boolean }) {
+  if (!exames || exames.length === 0) return null
+  return (
+    <div className={`border border-gray-100 rounded-lg divide-y divide-gray-50 ${compacta ? 'max-h-40' : 'max-h-56'} overflow-y-auto`}>
+      {exames.map(e => (
+        <div key={e.nome} className="flex items-center gap-2 px-3 py-1.5 text-xs">
+          <span className="w-8 shrink-0 font-bold text-[#8a6e36] text-right">{e.qtd}×</span>
+          <span className="flex-1 text-[#19202d]">{e.nome}</span>
+          <span className="text-gray-500 whitespace-nowrap">{brl(e.custo_total)}</span>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 function Diferenca({ valor }: { valor: number }) {
@@ -197,15 +218,23 @@ function PagarModal({ grupo, onClose, onSaved }: { grupo: Grupo; onClose: () => 
           </div>
         )}
 
+        <div>
+          <p className={LABEL}>Exames feitos no {grupo.laboratorio_nome}</p>
+          <ListaExames exames={grupo.exames} />
+        </div>
+
         <details className="text-xs text-gray-500">
-          <summary className="cursor-pointer font-semibold text-[#8a6e36]">Pedidos deste pagamento ({grupo.pedidos.length})</summary>
-          <div className="mt-2 max-h-48 overflow-y-auto divide-y divide-gray-50 border border-gray-100 rounded-lg">
+          <summary className="cursor-pointer font-semibold text-[#8a6e36]">Por pedido ({grupo.pedidos.length})</summary>
+          <div className="mt-2 max-h-56 overflow-y-auto divide-y divide-gray-50 border border-gray-100 rounded-lg">
             {grupo.pedidos.map(p => (
-              <div key={p.id} className="flex items-center gap-2 px-3 py-1.5">
-                <span className="font-semibold text-[#19202d] w-14">#{p.id}</span>
-                <span className="flex-1 truncate">{[p.pet_nome, p.tutor_nome].filter(Boolean).join(' · ') || '—'}</span>
-                <span className="text-gray-400">{fmtData(p.enviado_em.slice(0, 10))}</span>
-                <span className="w-20 text-right">{brl(p.custo)}</span>
+              <div key={p.id} className="px-3 py-1.5">
+                <div className="flex items-center gap-2">
+                  <Link href={`/admin/labs/pedidos/${p.id}`} className="font-semibold text-[#8a6e36] hover:underline w-14">#{p.id}</Link>
+                  <span className="flex-1 truncate">{[p.pet_nome, p.tutor_nome].filter(Boolean).join(' · ') || '—'}</span>
+                  <span className="text-gray-400">{fmtData(p.enviado_em.slice(0, 10))}</span>
+                  <span className="w-20 text-right">{brl(p.custo)}</span>
+                </div>
+                <p className="text-[11px] text-gray-400 pl-16">{(p.exames ?? []).map(e => e.nome).join(' · ')}</p>
               </div>
             ))}
           </div>
@@ -377,7 +406,8 @@ export default function PagarLabsPage() {
               </div>
               <div className="divide-y divide-gray-50">
                 {gs.map(g => (
-                  <div key={g.referencia} className="flex items-center gap-3 px-5 py-3 text-sm flex-wrap">
+                  <div key={g.referencia} className="px-5 py-3">
+                  <div className="flex items-center gap-3 text-sm flex-wrap">
                     <div className="flex-1 min-w-[10rem]">
                       <p className="font-semibold text-[#19202d]">{g.referencia_label}</p>
                       <p className="text-xs text-gray-400">
@@ -399,6 +429,22 @@ export default function PagarLabsPage() {
                       className="text-xs bg-[#19202d] hover:bg-[#232d3f] text-white font-semibold px-3 py-2 rounded-lg transition">
                       Registrar pagamento
                     </button>
+                  </div>
+                  <div className="mt-2">
+                    <ListaExames exames={g.exames} compacta />
+                    <details className="text-xs text-gray-500 mt-1.5">
+                      <summary className="cursor-pointer font-semibold text-[#8a6e36]">Ver por pedido ({g.pedidos.length})</summary>
+                      <div className="mt-1.5 space-y-1">
+                        {g.pedidos.map(p => (
+                          <p key={p.id}>
+                            <Link href={`/admin/labs/pedidos/${p.id}`} className="font-semibold text-[#8a6e36] hover:underline">#{p.id}</Link>
+                            {' '}{[p.pet_nome, p.tutor_nome].filter(Boolean).join(' · ') || '—'}:{' '}
+                            <span className="text-gray-600">{(p.exames ?? []).map(e => e.nome).join(' · ')}</span>
+                          </p>
+                        ))}
+                      </div>
+                    </details>
+                  </div>
                   </div>
                 ))}
               </div>
@@ -438,6 +484,12 @@ export default function PagarLabsPage() {
                       <td className="px-4 py-3">
                         <p className="font-medium text-[#19202d]">{h.laboratorio_nome}</p>
                         <p className="text-xs text-gray-400">{h.referencia_label} · {h.qtd_exames} exame{h.qtd_exames === 1 ? '' : 's'}</p>
+                        {h.exames && h.exames.length > 0 && (
+                          <details className="text-xs mt-1">
+                            <summary className="cursor-pointer text-[#8a6e36] font-semibold">Ver exames</summary>
+                            <div className="mt-1 min-w-[18rem]"><ListaExames exames={h.exames} compacta /></div>
+                          </details>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right text-gray-500 whitespace-nowrap">{brl(h.valor_previsto)}</td>
                       <td className="px-4 py-3 text-right font-semibold text-green-600 whitespace-nowrap">{brl(h.valor_pago)}</td>

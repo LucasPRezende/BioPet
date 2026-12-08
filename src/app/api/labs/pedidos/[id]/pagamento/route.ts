@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import { FORMAS_PAGAMENTO, podeMarcarPago } from '@/lib/lab-financeiro'
 import { podeDesfazerPagamento } from '@/lib/lab-pedidos-db'
+import { expirarLinkDoPedido, linkMpDoPedido } from '@/lib/lab-mp'
 
 export const dynamic = 'force-dynamic'
 
@@ -67,6 +68,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: 'O pagamento deste pedido já foi alterado. Recarregue a página.' }, { status: 409 })
   }
 
+  // Pagou na mão: o link do Mercado Pago (se foi mandado) para de valer.
+  await expirarLinkDoPedido(pedidoId)
+
   return NextResponse.json({ ok: true })
 }
 
@@ -86,7 +90,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (errLer) return NextResponse.json({ error: errLer.message }, { status: 500 })
   if (!pedido) return NextResponse.json({ error: 'Pedido não encontrado.' }, { status: 404 })
 
-  const pode = podeDesfazerPagamento(pedido)
+  const link = await linkMpDoPedido(pedidoId)
+  const pode = podeDesfazerPagamento({ ...pedido, mp_payment_id: link?.mp_payment_id ?? null })
   if (!pode.ok) return NextResponse.json({ error: pode.motivo }, { status: 409 })
 
   const { data: gravado, error } = await supabase

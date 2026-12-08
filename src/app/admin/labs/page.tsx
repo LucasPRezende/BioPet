@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { parseMoeda } from '@/lib/moeda'
+import { TIPOS_TUBO, TUBOS, type TipoTubo } from '@/lib/lab-tubos'
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 
@@ -37,6 +38,8 @@ interface Exame {
   preco_parceiro_ajustado: boolean
   lucro_cliente:           number | null
   lucro_parceiro:          number | null
+  tubos?:                  string[] | null
+  tubo_sugerido?:          { tubos: TipoTubo[]; origem: 'cadastro' | 'nome' | 'categoria' | 'nenhuma' }
 }
 
 type CampoValor = 'custo' | 'preco_cliente' | 'preco_parceiro'
@@ -298,6 +301,9 @@ function ExameModal({
   const [prazo,     setPrazo]     = useState(exame?.prazo_dias_uteis !== null && exame?.prazo_dias_uteis !== undefined ? String(exame.prazo_dias_uteis) : '')
   const [custo,     setCusto]     = useState(paraCampo(exame?.custo ?? null))
   const [sob,       setSob]       = useState(exame?.sob_consulta ?? false)
+  // null = automático (sugestão do sistema); lista = correção da equipe
+  const tubosIniciais = exame?.tubos && exame.tubos.length > 0 ? (exame.tubos as TipoTubo[]) : null
+  const [tubosSel,  setTubosSel]  = useState<TipoTubo[] | null>(tubosIniciais)
   const [saving,    setSaving]    = useState(false)
   const [erro,      setErro]      = useState('')
 
@@ -317,6 +323,8 @@ function ExameModal({
       prazo_dias_uteis: prazo.trim() === '' ? null : Number(prazo),
       custo:            custoNum,
       sob_consulta:     sob,
+      // Só manda o tubo se mudou (o campo depende da migration v60).
+      ...(JSON.stringify(tubosSel) !== JSON.stringify(tubosIniciais) ? { tubos: tubosSel } : {}),
     }
     setSaving(true)
     try {
@@ -366,6 +374,32 @@ function ExameModal({
             <label className={LABEL}>Custo do lab (R$)</label>
             <input className={INPUT} inputMode="decimal" value={custo} onChange={e => setCusto(e.target.value)} />
           </div>
+        </div>
+        <div>
+          <label className={LABEL}>Tubo de coleta</label>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => setTubosSel(null)}
+              className={`text-xs px-2.5 py-1 rounded-full border transition ${tubosSel === null ? 'bg-[#19202d] text-white border-[#19202d]' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
+              Automático{exame?.tubo_sugerido && tubosSel === null && exame.tubo_sugerido.origem !== 'cadastro'
+                ? `: ${exame.tubo_sugerido.tubos.map(x => TUBOS[x].curto).join(' + ') || 'sem sugestão'}` : ''}
+            </button>
+            {TIPOS_TUBO.map(tp => {
+              const marcado = tubosSel?.includes(tp) ?? false
+              return (
+                <button key={tp} type="button"
+                  onClick={() => setTubosSel(atual => {
+                    const base = atual ?? []
+                    const novo = base.includes(tp) ? base.filter(x => x !== tp) : [...base, tp]
+                    return novo.length === 0 ? null : novo
+                  })}
+                  className={`text-xs px-2.5 py-1 rounded-full border transition ${marcado ? 'text-white' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+                  style={marcado ? { background: TUBOS[tp].cor, borderColor: TUBOS[tp].cor } : undefined}>
+                  {TUBOS[tp].curto}
+                </button>
+              )
+            })}
+          </div>
+          <p className="text-[11px] text-gray-400 mt-1">Automático: o sistema deduz pelo nome e pela categoria. Marque um ou mais tubos para fixar.</p>
         </div>
         <label className="flex items-center gap-2 text-sm text-gray-600 select-none">
           <input type="checkbox" checked={sob} onChange={e => setSob(e.target.checked)} className="rounded border-gray-300" />
@@ -560,6 +594,7 @@ export default function LabsCatalogoPage() {
                   <tr className="text-left text-[10px] font-bold text-gray-400 uppercase tracking-wide border-b border-gray-100">
                     <th className="px-4 py-3">Exame</th>
                     <th className="px-2 py-3">Categoria</th>
+                    <th className="px-2 py-3">Tubo</th>
                     <th className="px-2 py-3">Prazo</th>
                     <th className="px-2 py-3 text-right">Custo</th>
                     <th className="px-2 py-3 text-right">Preço cliente</th>
@@ -582,6 +617,21 @@ export default function LabsCatalogoPage() {
                         {e.material && <div className="text-[11px] text-gray-400 leading-tight">Material: {e.material}</div>}
                       </td>
                       <td className="px-2 py-2 text-[11px] text-gray-500 max-w-[180px]">{e.categoria ?? '—'}</td>
+                      <td className="px-2 py-2">
+                        {e.tubo_sugerido && e.tubo_sugerido.tubos.length > 0 ? (
+                          <div className="flex flex-wrap gap-1"
+                            title={e.tubo_sugerido.origem === 'cadastro' ? 'Corrigido pela equipe' : e.tubo_sugerido.origem === 'nome' ? 'Sugerido pelo nome do exame' : 'Sugerido pela categoria — conferir'}>
+                            {e.tubo_sugerido.tubos.map(tp => (
+                              <span key={tp} className="inline-flex items-center gap-1 text-[10px] text-gray-600 whitespace-nowrap">
+                                <span className="h-2 w-2 rounded-full" style={{ background: TUBOS[tp].cor }} />
+                                {TUBOS[tp].curto}
+                              </span>
+                            ))}
+                            {e.tubo_sugerido.origem === 'categoria' && <span className="text-[9px] text-amber-600">?</span>}
+                            {e.tubo_sugerido.origem === 'cadastro' && <span className="text-[9px] text-green-600">✓</span>}
+                          </div>
+                        ) : <span className="text-[10px] text-amber-600">a definir</span>}
+                      </td>
                       <td className="px-2 py-2 text-xs text-gray-500 whitespace-nowrap">
                         {e.prazo_dias_uteis !== null ? `${e.prazo_dias_uteis} d.u.` : '—'}
                       </td>
@@ -607,7 +657,7 @@ export default function LabsCatalogoPage() {
                     </tr>
                   ))}
                   {visiveis.length === 0 && (
-                    <tr><td colSpan={8} className="px-4 py-10 text-center text-sm text-gray-400">
+                    <tr><td colSpan={9} className="px-4 py-10 text-center text-sm text-gray-400">
                       {doLab.length === 0 ? 'Nenhum exame neste laboratório — rode o seed (supabase/seed_labs_v58.sql) ou crie um exame.' : 'Nenhum exame com esses filtros.'}
                     </td></tr>
                   )}

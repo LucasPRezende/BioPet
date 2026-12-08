@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import { validarCamposExame, exameSemPreco } from '@/lib/labs-catalogo'
+import { colunaFaltando } from '@/lib/lab-tubos-db'
 
 const CAMPOS_EXAME =
   'id, laboratorio_id, codigo, nome, categoria, material, prazo_dias_uteis, custo, preco_cliente, preco_parceiro, sob_consulta, ativo, atualizado_em'
@@ -56,11 +57,18 @@ export async function PATCH(
     return NextResponse.json({ error: 'Exame sem custo precisa ficar como sob consulta.' }, { status: 400 })
   }
 
-  const { data, error } = await supabase
+  const gravar = (campos: string) => supabase
     .from('lab_exames')
     .update({ ...v.valores, atualizado_em: new Date().toISOString() })
     .eq('id', id)
-    .select(CAMPOS_EXAME)
+    .select(campos)
+  let { data, error } = await gravar(`${CAMPOS_EXAME}, tubos`)
+  if (colunaFaltando(error)) {
+    if ('tubos' in v.valores) {
+      return NextResponse.json({ error: 'Para corrigir o tubo, rode antes a migration v60 no banco.' }, { status: 409 })
+    }
+    ;({ data, error } = await gravar(CAMPOS_EXAME))
+  }
   if (error) {
     console.error('[labs/exames PATCH]', error)
     return NextResponse.json({ error: 'Erro ao salvar o exame.' }, { status: 500 })

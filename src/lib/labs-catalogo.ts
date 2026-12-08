@@ -9,6 +9,7 @@
 
 import { parseMoeda } from '@/lib/moeda'
 import { precoVendaLab, round2, type ModoPagamentoLab } from '@/lib/lab-financeiro'
+import { ehTipoTubo, sugerirTubo, type TipoTubo } from '@/lib/lab-tubos'
 
 export const MARGEM_MAX = 500
 export const PRAZO_PAGAMENTO_MAX = 365
@@ -126,6 +127,7 @@ export interface CamposExame {
   preco_parceiro?:   number | null
   sob_consulta?:     boolean
   ativo?:            boolean
+  tubos?:            TipoTubo[] | null
 }
 
 /**
@@ -178,6 +180,18 @@ export function validarCamposExame(body: Record<string, unknown>, novo: boolean)
     if (campo in body) {
       if (typeof body[campo] !== 'boolean') return { erro: `Campo ${campo} deve ser verdadeiro ou falso.` }
       out[campo] = body[campo] as boolean
+    }
+  }
+
+  // Tubo(s) corrigido(s) pela equipe; null = volta a usar a sugestão automática.
+  if ('tubos' in body) {
+    const t = body.tubos
+    if (t === null || (Array.isArray(t) && t.length === 0)) {
+      out.tubos = null
+    } else if (Array.isArray(t) && t.every(ehTipoTubo)) {
+      out.tubos = Array.from(new Set(t as TipoTubo[]))
+    } else {
+      return { erro: 'Tubo inválido.' }
     }
   }
 
@@ -239,6 +253,11 @@ export function enriquecerExame(e: ExameLinha, lab: LabMargens | undefined) {
     preco_parceiro_ajustado: !e.sob_consulta && preco_parceiro !== null,
     lucro_cliente:           lucro(finalCliente),
     lucro_parceiro:          lucro(finalParceiro),
+    tubo_sugerido:           sugerirTubo({
+      nome:      e.nome,
+      categoria: (e.categoria as string | null | undefined) ?? null,
+      tubos:     (e.tubos as string[] | null | undefined) ?? null,
+    }),
   }
 }
 
