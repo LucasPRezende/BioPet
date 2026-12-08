@@ -41,10 +41,11 @@ Pedido
 10. Depois de lançado, o pedido pode ser editado (incluir ou tirar exame)? Ou é melhor cancelar e lançar de novo?
 11. Quando os dois laboratórios fazem o mesmo exame, o sistema precisa sugerir o mais barato? Ou quem lança o pedido já decide o laboratório?
 12. A Clive pode agendar um exame pelo painel dela? Ou isso é feito só com vocês, pessoalmente?
+13. O sistema deve limitar os exames por espécie? Por exemplo: exame só de cão não aparece para gato, e vice-versa, para evitar marcar um exame de cachorro para um gato. Se sim, preencham a coluna "Espécie" da planilha.
 
 Pagamento ao laboratório
-13. Como vocês pagam cada laboratório hoje (PIX, boleto, transferência)? O laboratório manda uma fatura ou boleto com a lista dos exames?
-14. Precisam guardar o comprovante do pagamento no sistema?
+14. Como vocês pagam cada laboratório hoje (PIX, boleto, transferência)? O laboratório manda uma fatura ou boleto com a lista dos exames?
+15. Precisam guardar o comprovante do pagamento no sistema?
 
 
 PARTE 3 - PLANILHA PARA CONFERIR
@@ -54,5 +55,7 @@ Junto com esta mensagem vai a planilha "Labs Parceiros - conferência de exames 
 - Tubo: confira o tubo de cada exame. Onde estiver errado ou vazio, escreva o certo na coluna amarela "Tubo correto". É por ela que o sistema sugere o tubo e monta as etiquetas, então preenchendo certinho evitamos erro na coleta.
 - Coluna "Atenção": exames em que a cor da tabela do laboratório e o nome do exame indicam tubos diferentes, ou que dividem o tubo com outro exame. Esses vale confirmar com o laboratório.
 - Hormonalle: nenhum tubo foi confirmado pelo laboratório ainda, todos precisam de conferência.
+- Espécie: diga se o exame é para cão e gato, só cão, só gato ou outros animais. Onde o nome do exame já diz a espécie, deixamos preenchido: é só conferir.
 - Prazo: preencha o prazo em dias úteis onde estiver vazio (a tabela da Labocani não traz o prazo).
-- Preço no cartão: na aba "Parâmetros", mude a margem do cartão para ver o preço e o lucro de cada exame no débito, no crédito à vista e no crédito em 3x.
+- Preço no cartão: na aba "Parâmetros", mude a margem do cartão para ver o preço e o lucro de cada exame no débito, no crédito à vista e no crédito em 3x. Os valores do cartão são aproximados.
+- Comissão do vet: a planilha mostra quanto o vet que coletou recebe (7% do preço no PIX). Esse valor não está descontado das colunas de lucro.
