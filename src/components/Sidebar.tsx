@@ -18,6 +18,8 @@ interface NavItem {
   href:       string
   badge?:     boolean
   adminOnly?: boolean
+  /** Só fica ativo na rota exata (não nas filhas). */
+  exato?:     boolean
 }
 
 /** Item que abre e fecha uma lista de subitens (ex.: Referências). */
@@ -74,6 +76,16 @@ const NAV: NavGroup[] = [
       { icon: '📦', label: 'Estoque',    href: '/admin/estoque',   adminOnly: true },
       { icon: '🩸', label: 'Extrações',  href: '/admin/extracoes'  },
       { icon: '💸', label: 'Pagamentos', href: '/admin/pagamentos-comissao', adminOnly: true },
+      {
+        icon: '🏛️', label: 'Labs Parceiros', chave: 'labs',
+        children: [
+          { icon: '📚', label: 'Catálogo',   href: '/admin/labs',            adminOnly: true, exato: true },
+          { icon: '📨', label: 'Pedidos',    href: '/admin/labs/pedidos',    adminOnly: true },
+          { icon: '🧾', label: 'Faturas',    href: '/admin/labs/faturas',    adminOnly: true },
+          { icon: '🏦', label: 'Pagar labs', href: '/admin/labs/pagar',      adminOnly: true },
+          { icon: '📈', label: 'Lucro',      href: '/admin/labs/financeiro', adminOnly: true },
+        ],
+      },
     ],
   },
   {
@@ -136,14 +148,14 @@ export default function Sidebar({ isOpen, onClose }: Props) {
     router.push('/login')
   }
 
-  function isActive(href: string) {
-    return pathname === href || pathname.startsWith(href + '/')
+  function isActive(href: string, exato = false) {
+    return pathname === href || (!exato && pathname.startsWith(href + '/'))
   }
 
   const isAdmin = user?.role === 'admin'
 
   const link = (item: NavItem) => {
-    const active = isActive(item.href)
+    const active = isActive(item.href, item.exato)
     return (
       <Link
         key={item.href}
@@ -234,7 +246,8 @@ export default function Sidebar({ isOpen, onClose }: Props) {
                 {items.map(item => {
                   if (ehSubmenu(item)) {
                     const filhos = item.children.filter(c => !c.adminOnly || isAdmin)
-                    const dentro = filhos.some(c => isActive(c.href))
+                    if (!filhos.length) return null
+                    const dentro = filhos.some(c => isActive(c.href, c.exato))
                     // Aberto se a pessoa abriu, ou se está numa das telas dele
                     const aberto = abertos[item.chave] ?? dentro
                     return (

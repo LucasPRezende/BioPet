@@ -18,6 +18,7 @@
 !pricing-invariant.ts
 !test-fase2.ts
 !test-reconciliar.ts
+!gerar-seed-labs-v58.py
 
 # Hooks de git versionados (git config core.hooksPath scripts/hooks)
 !hooks/

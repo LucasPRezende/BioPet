@@ -215,6 +215,37 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 
 ---
 
+## Etapa 15 — Labs Parceiros sem frete (Labocani e Hormonalle)
+
+A BioPet encaminha exames a laboratórios que recolhem a amostra (sem frete) e revende com margem. Pedido próprio (`pedido_lab`), separado do agendamento. Branch `feature/labs-financeiro`, migration `v58`, catálogo em `seed_labs_v58.sql`. Só **admin** acessa (rotas `api/labs/*`, telas `/admin/labs/*`).
+
+| # | Regra | Onde | Teste |
+|---|-------|------|-------|
+| 15.1 | O catálogo guarda o **custo** de cada exame (tabela do lab). Preço de venda = custo × (1 + margem): **+50% para tutor** e **+30% para clínica/vet**, margens configuráveis por lab. | `precoVendaLab` | 🆕 |
+| 15.2 | Um exame pode ter o preço de cliente e/ou de parceiro **ajustado à mão**; o ajuste ganha da margem só naquela tabela. Limpar o ajuste volta para a margem. | `precoVendaLab`, `api/labs/exames/[id]` | 🆕 |
+| 15.3 | Exame **sob consulta** ou sem custo não tem preço e não entra em pedido. A origem define a tabela: equipe lançando para o tutor → preço cliente; clínica ou vet → preço parceiro. | `precoVendaLab`, `tipoCobrancaFromOrigem` | 🆕 |
+| 15.4 | O **tutor paga na hora**. Clínica e vet têm no cadastro se pagam **na hora** ou **em fatura** (com dia de vencimento sugerido); a forma é gravada no pedido na criação, mudar o cadastro não altera pedidos antigos. | `formaCobrancaPedido`, `api/labs/pagadores` | 🆕 |
+| 15.5 | Ciclo do pedido: confirmado → (coleta agendada) → coletado → enviado ao lab → concluído (resultado recebido). Não pula etapa nem volta. | `transicaoValida` | 🆕 |
+| 15.6 | Cancelar só **antes de enviar ao lab** e sem dinheiro envolvido: pago precisa desfazer o pagamento; faturado precisa cancelar a fatura. "Marcar pago" direto só vale para cobrança na hora; pedido de fatura é quitado pela fatura. | `podeCancelar`, `podeMarcarPago` | 🆕 |
+| 15.7 | Fatura de clínica/vet junta os pedidos de fatura ainda não faturados do mesmo pagador (clínica; sem clínica, o vet). Total calculado no backend. Vencimento sugerido = próximo dia configurado depois de hoje (sem dia: hoje + 7), editável. Paga → todos os pedidos dela ficam pagos; cancelada → os pedidos voltam para "a faturar". | `vencimentoFatura`, `agruparAFaturar`, `api/labs/faturas` | 🆕 |
+| 15.8 | A BioPet passa a **dever ao lab** o custo de cada exame quando o pedido é **enviado**. Cada lab tem sua regra: **mensal** (competência = mês do envio, vence no dia X do mês seguinte) ou **por pedido** (vence N dias após o envio). Datas sempre no fuso de Brasília. | `vencimentoPagamentoLab`, `agruparAPagar` | 🆕 |
+| 15.9 | Pagamento ao lab registra o **previsto** (soma dos custos no sistema, calculado no backend) e o **pago de fato** (fatura do lab), mostrando a diferença. Um pagamento cobre um grupo (lab + competência ou lab + pedido); item não pode ser pago duas vezes. | `api/labs/pagamentos-lab` | 🆕 |
+| 15.10 | Pedido guarda **snapshot** de custo e preço de cada exame: reajuste de tabela não muda pedido já feito. | `pedido_lab_item` | 🆕 |
+| 15.11 | **Lucro** = preço cobrado − custo do lab. Pedido cancelado não entra em receita, custo nem lucro. O financeiro separa recebido de a receber e mostra a posição atual (a receber de tutores, faturas abertas/vencidas, a faturar, a pagar aos labs). | `resumoLucro`, `api/labs/financeiro` | 🆕 |
+| 15.12 | Só **admin** abre as telas `/admin/labs/*` (usuário comum é mandado para Laudos) e usa as rotas `api/labs/*`. | `middleware.ts`, rotas `labs/*` | 🆕 |
+
+**⚠️ Pontos para validar**
+- Labocani e Hormonalle começam como **mensal, vencimento dia 10** — ajustar em `/admin/labs` conforme o combinado com cada lab.
+- A tabela da Labocani é de **fevereiro/2025**; confirmar se ainda vale.
+- Vários exames existem nos dois labs (T4, cortisol, SDMA…); a escolha do lab é manual no pedido.
+- "Coleta agendada" é só um status: o pedido **não** cria horário na Agenda (criar agendamento com valor duplicaria receita no dashboard). Se quiser na agenda, falta decidir como lançar um agendamento sem valor.
+- Fatura **cancelada** solta os pedidos (voltam para "a faturar") e deixa de mostrar quais pedidos tinha.
+- Pagamento ao lab pode cobrir **parte** de um grupo (ex.: o lab cobrou só alguns exames) e aceita valor 0; "Desfazer" apaga o registro sem guardar quem desfez.
+- Gerar/pagar/cancelar fatura são passos separados no banco com desfazer em caso de corrida, não uma transação única (para isso seria uma função no Postgres).
+- O documento de cobrança ainda não tem CNPJ / chave PIX da BioPet.
+
+---
+
 ## Testes automatizados — situação
 
 **Já existiam:** 30 arquivos e 233 testes (`npm test`), focados em autenticação, comissões/pagamentos de comissão, revisão e travas do agente. Também há a bateria comportamental do agente com o modelo de verdade (`npm run test:agent`).
