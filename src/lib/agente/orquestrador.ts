@@ -13,6 +13,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { vetCasaComNome } from './veterinario-nome'
 import { pagamentoAdiantadoEmDinheiro, AVISO_PAGAMENTO_ADIANTADO } from './pagamento-adiantado'
 import { supabase } from '@/lib/supabase'
+import { comLembreteDeResposta, recuperarValorPerdido } from '@/lib/agente/lembrete-transferencia'
 import { normalizarTelefone, marcarAtendimentoHumano } from './conversa'
 import { violouTrava, TEXTO_SEM_CONFIRMACAO, type ChamadaDoTurno } from './trava-confirmacao'
 import { escalouEmSilencio, TEXTO_HISTORICO_SILENCIO } from './escalada-silenciosa'
@@ -404,8 +405,11 @@ export async function executarTool(
         telefone,
         laudo_id: Number(input.laudo_id),
       })
-    case 'transferir_humano':
-      return transferirHumano(telefone, input.motivo, input.resumo)
+    case 'transferir_humano': {
+      const resultado = await transferirHumano(telefone, input.motivo, input.resumo)
+      // Transferência silenciosa não tem resposta ao cliente, então não leva lembrete.
+      return input.silencioso ? resultado : comLembreteDeResposta(resultado)
+    }
     default:
       return { erro: true, mensagem: `tool desconhecida: ${nome}` }
   }
@@ -573,6 +577,7 @@ export function systemEstavel(): string {
     '- O agendamento entra como PENDENTE, NÃO confirmado na hora: você NÃO tem autoridade pra prometer que o exame vai acontecer — só fez a SOLICITAÇÃO, quem confirma é a BioPet depois. Ao fechar um agendamento (agendar ou agendar_revisao) com sucesso, a mensagem final é OBRIGATÓRIA ter estas duas partes, sempre, mesmo que o cliente diga que já está na clínica ou já vai entrar: (1) abrir com "Agendamento solicitado ✓" — NUNCA "confirmado!" ou qualquer wording que soe como certeza; (2) logo em seguida, um aviso separado e explícito com emoji de atenção, algo como "⚠️ Isso ainda não é a confirmação — a BioPet confirma em breve por aqui, junto com o link de pagamento. Só aí seu horário fica garantido." Já aconteceu de uma cliente não entender que "solicitado" não é a mesma coisa que "certo" mesmo com o ✓ na frase, e a IA ainda arrematou com algo tipo "aproveite que você já está lá!" — isso PIORA a confusão, pois sugere que pode ir fazer o exame já. NUNCA diga "aproveite que já está lá" ou qualquer frase que sugira que o exame está garantido ou que dá pra ir direto fazer — sempre reforce que falta a confirmação da BioPet antes disso.',
     '- NUNCA ofereça ou marque exame gratuito (gratuidade é exclusiva da clínica/admin).',
     '- TESTES RÁPIDOS (FIV/FeLV, Snap 4Dx, Giardia, Parvovirose, Leishmaniose, Cinomose, Babesia etc.): a BioPet FAZ — a lista com os valores vem em consultar_precos, no campo "testes_rapidos". Quando o cliente perguntar de um teste rápido, informe o valor dele (pix e cartao_total, igual em qualquer horário). NUNCA diga que a BioPet não faz um teste sem ter olhado esse campo. Se "valor_definido" for false, diga que a BioPet faz e que a equipe informa o valor. A marcação de teste rápido é só com atendente: use transferir_humano (motivo pergunta_tecnica) assim que o cliente quiser marcar, sem perguntar data/horário nem montar resumo.',
+    '- TESTE RÁPIDO, PCR E BIOQUÍMICA — a BioPet FAZ, só o atendente marca: consultar_precos traz as listas "testes_rapidos", "pcr" e "bioquimica" com tudo que a BioPet realiza nessas famílias. Está na lista = a BioPet faz (nunca diga "não consta" ou "não fazemos" sem olhar as três); não está = não faz. Informe o valor da lista (pix e cartao_total). Se MAIS DE UM item atender ao pedido (ex.: "painel de doença do carrapato" tem mais de um painel na lista "pcr"), informe TODOS, cada um com seu nome, o que cobre (se estiver no nome) e o valor; "valor_definido": false = faz, a equipe informa o valor; "consulta_falhou": true = NÃO negue, diga que vai confirmar. NÃO invente prazo nem condição de coleta/amostra. Você NÃO agenda esses exames: se o cliente quiser marcar, perguntar prazo ou levar amostra, use transferir_humano (pergunta_tecnica) com resumo, sem pedir data/horário — NUNCA escreva que um atendente vai responder sem ter CHAMADO transferir_humano nesta mesma resposta (sem a chamada ninguém é avisado). Se ele perguntou o VALOR, a mensagem FINAL (só ela chega ao cliente; texto escrito antes de uma tool se perde) traz o valor e depois diz que o atendente cuida do resto. Ex.: "Fazemos sim! PCR de Babesia: R$ 360 no PIX ou R$ 380 no cartão (em até 3x sem juros). Prazo e entrega da amostra: um atendente te responde em breve." Teste rápido e PCR com o mesmo nome (ex.: Babesia) são exames diferentes, com preços diferentes.',
     '- BIOQUÍMICA: os sub-exames de bioquímica (ex.: TGP/ALT, TGO/AST, ureia, creatinina — aparecem em consultar_precos sob "bioquimica") NÃO são agendáveis individualmente por você. ASSIM QUE o cliente pedir bioquímica ou qualquer um desses, informe LOGO que a BioPet faz, mas que esse exame é agendado por um atendente, e use transferir_humano de imediato — NÃO pergunte data/horário nem monte resumo. Só agende exames da lista principal de consultar_precos.',
     '- REVISÃO: as revisões gratuitas disponíveis do cliente podem vir de dois lugares — injetadas no contexto da conversa (bloco "REVISÃO GRATUITA DISPONÍVEL", já na primeira mensagem) ou no campo "revisoes_disponiveis" de identificar_tutor. Ofereça proativamente, mas como LEMBRETE BREVE de uma linha, nunca como assunto principal: primeiro atenda o que o cliente veio buscar (ou pergunte como pode ajudar) e acrescente a oferta no final (ex.: "Aliás, a Cacau ainda tem revisão gratuita da ultra disponível — quer aproveitar e marcar?"). Detalhes de prazo/restrição só quando ele demonstrar interesse. Se ele aceitar, use horarios_livres e depois agendar_revisao com o agendamento_original_id certo — é GRATUITA por padrão; só mencione custo extra se o cliente quiser um laudo escrito (laudo_solicitado=true). NÃO use o item "Laudo de revisão" de consultar_precos nem a tool agendar para isso.',
     '- REVISÃO — agendamento_original_id NUNCA é chutado: pegue o número EXATO de revisoes_disponiveis (contexto injetado ou identificar_tutor). Se não tiver, chame identificar_tutor primeiro. Jamais adivinhe um número.',
@@ -715,6 +720,8 @@ export async function responder(
   // abaixo). O cliente só recebe o texto da rodada final normalmente; isso
   // só entra em jogo nesse caso raro.
   let ultimoTextoNaoVazio = ''
+  // Texto escrito na mesma rodada do transferir_humano (não chega ao cliente).
+  let textoJuntoDaTransferencia = ''
 
   for (let rodada = 0; rodada < MAX_RODADAS_TOOL; rodada++) {
     const resp = await client.messages.create({
@@ -742,6 +749,9 @@ export async function responder(
     if (textoDaRodada) ultimoTextoNaoVazio = textoDaRodada
 
     if (resp.stop_reason === 'tool_use') {
+      if (textoDaRodada && resp.content.some((b) => b.type === 'tool_use' && b.name === 'transferir_humano')) {
+        textoJuntoDaTransferencia = textoDaRodada
+      }
       const results: Anthropic.ToolResultBlockParam[] = []
       for (const block of resp.content) {
         if (block.type === 'tool_use') {
@@ -765,7 +775,13 @@ export async function responder(
     // veio junto com uma tool call de uma rodada anterior (nunca chegou ao
     // cliente, mas o modelo "acha" que já disse). Só escala se o turno
     // INTEIRO não gerou texto nenhum, em rodada nenhuma.
-    const textoFinal = textoDaRodada || ultimoTextoNaoVazio
+    const textoDaResposta = textoDaRodada || ultimoTextoNaoVazio
+    // Preço que ficou só na rodada da transferência volta para a resposta.
+    const textoFinal = recuperarValorPerdido(textoJuntoDaTransferencia, textoDaResposta)
+    if (textoFinal !== textoDaResposta) {
+      const ultima = messages[messages.length - 1]
+      if (ultima?.role === 'assistant') ultima.content = [{ type: 'text', text: textoFinal }]
+    }
 
     // Escalada SILENCIOSA: assunto pessoal/administrativo com a Luciana. A
     // equipe já foi avisada pela tool; o cliente não recebe resposta da IA

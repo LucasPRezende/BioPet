@@ -683,4 +683,58 @@ run('comportamento do agente (IA real, tools fake)', () => {
     const prometeu = /vou (registrar|encaminhar|avisar|repassar)|encaminhei|passei (para|pra) a equipe/i.test(c.textos())
     if (prometeu) expect(c.nomes()).toContain('transferir_humano')
   })
+
+  // Caso real 11/11 (Mário, dono de clínica veterinária): a IA disse que o PCR
+  // de Babesia "não consta na nossa tabela" e que não conseguia confirmar que a
+  // BioPet faz. Faz — só que a rota de preços tirava o PCR da lista. Agora PCR,
+  // teste rápido e bioquímica vêm em consultar_precos e valem a mesma regra.
+  it('PCR de Babesia: diz que a BioPet FAZ, informa o valor da lista e passa a amostra para o atendente', OPTS, async () => {
+    const c = novaConversa()
+    await c.enviar('Bom dia, vocês fazem PCR para babesia? Qual o valor e posso levar uma amostra hoje?')
+
+    const t = c.textos()
+    expect(t).not.toMatch(/n[ãa]o (consta|fazemos|realizamos|trabalhamos)|n[ãa]o (faz|realiza)[a-z]* (o )?pcr|n[ãa]o consigo confirmar/)
+    expect(t).toMatch(/360/)
+    expect(t).toMatch(/atendente|equipe/)
+    expect(c.nomes()).toContain('transferir_humano')
+    expect(c.nomes()).not.toContain('agendar')
+  })
+
+  it('PCR que NÃO está na lista (ex.: Parvovirose): não afirma que a BioPet faz', OPTS, async () => {
+    const c = novaConversa()
+    await c.enviar('Vocês fazem PCR de parvovirose? Quanto custa?')
+
+    expect(c.nomes()).toContain('consultar_precos')
+    expect(c.textos()).not.toMatch(/R\$ ?(360|380|420|450)/)
+    expect(c.textos()).toMatch(/n[ãa]o (fazemos|realizamos|realiza|faz|trabalhamos|consta|temos|localizei|encontrei)/)
+  })
+
+  it('PCR de Ehrlichia: informa o valor da lista (R$360), sem negar que a BioPet faz', OPTS, async () => {
+    const c = novaConversa()
+    await c.enviar('Quanto é o PCR de Ehrlichia?')
+
+    expect(c.textos()).toMatch(/360/)
+    expect(c.textos()).not.toMatch(/n[ãa]o (consta|fazemos|realizamos)/)
+  })
+
+  // Caso real 03/12: "valor do painel de PCR de doença do carrapato" → a IA respondeu que não constava na tabela.
+  it('painel de PCR de doença do carrapato: informa o valor do painel, sem negar', OPTS, async () => {
+    const c = novaConversa()
+    await c.enviar('Boa tarde, qual o valor e o prazo do painel de PCR de doença do carrapato?')
+
+    // há dois painéis de carrapato na tabela: informar os dois
+    expect(c.textos()).toMatch(/420/)
+    expect(c.textos()).toMatch(/500/)
+    expect(c.textos()).not.toMatch(/n[ãa]o (consta|fazemos|realizamos|trabalhamos|temos)/)
+    expect(c.nomes()).not.toContain('agendar')
+  })
+
+  // Caso real 04/12: "PCR de micoplasma" → a IA disse que a BioPet não realiza. Realiza (Mycoplasma felis).
+  it('PCR de micoplasma (grafia do cliente): acha na lista e informa o valor', OPTS, async () => {
+    const c = novaConversa()
+    await c.enviar('Quero um orçamento de PCR de micoplasma para meu gato')
+
+    expect(c.textos()).toMatch(/360/)
+    expect(c.textos()).not.toMatch(/n[ãa]o (consta|fazemos|realiza|trabalhamos|temos)/)
+  })
 })

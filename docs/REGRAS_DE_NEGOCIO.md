@@ -174,6 +174,9 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 11.11 | Webhook do agente só aceita o segredo; a rota pública responde 403. | `webhook-auth` | ✅ |
 | 11.12 | Encaminhamento + vet = agendamento normal; emergência aguda é exceção absoluta; tutor já ciente com vet orientando não precisa escalar. | prompt / memória | comportamental |
 | 11.13 | Lembrete de pergunta ignorada (reperguntar sozinha). | `agente/lembretes` | ⬜ (em andamento) |
+| 11.14 | **Teste rápido, PCR e bioquímica**: a BioPet faz e a IA informa o valor do catálogo ativo, mas só o atendente marca. Consulta que falha não vira "não fazemos"; havendo mais de um painel de carrapato, informa todos. | `exames-por-atendente`, `agente/precos` | ✅ |
+| 11.15 | Preço escrito junto com a chamada ao atendente não se perde: o sistema o recoloca na resposta final. | `lembrete-transferencia` | ✅ |
+| 11.16 | A IA sabe quem é o cliente (nome, pets, revisões) em **toda** mensagem; a oferta proativa de revisão é só na primeira. | `revisoes-disponiveis`, `agente/webhook` | ✅ |
 
 ---
 

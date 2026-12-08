@@ -136,12 +136,20 @@ function formatBr(iso: string): string {
 }
 
 /**
- * Bloco de contexto sobre o cliente para injetar no prompt na PRIMEIRA mensagem
- * da conversa: nome (cumprimento personalizado sem tool) e revisões gratuitas
- * disponíveis (oferta proativa já na primeira resposta). undefined se o
- * telefone não é de um tutor cadastrado.
+ * Bloco de contexto sobre o cliente para injetar no prompt em TODA mensagem:
+ * nome, pets, agendamentos ativos e revisões gratuitas disponíveis. A oferta
+ * proativa da revisão é só na primeira mensagem (primeira=true).
+ *
+ * Antes o bloco só ia na primeira: na seguinte, a IA via no histórico que tinha
+ * chamado a pessoa pelo nome sem ter mais de onde ele vinha, concluía que tinha
+ * inventado e PEDIA DESCULPA por um nome que estava certo (casos 25/11 e 12/2026).
+ *
+ * undefined se o telefone não é de um tutor cadastrado.
  */
-export async function montarInfoClienteNovo(telefone: string): Promise<string | undefined> {
+export async function montarInfoClienteNovo(
+  telefone: string,
+  opts: { primeira: boolean } = { primeira: true },
+): Promise<string | undefined> {
   const telNorm = normalizeTelefone(telefone)
   const digits = telefone.replace(/\D/g, '')
 
@@ -175,7 +183,10 @@ export async function montarInfoClienteNovo(telefone: string): Promise<string | 
   const linhas = [
     `CLIENTE JÁ CADASTRADO: ${tutor.nome ?? 'sem nome'}` +
       (nomesPets.length > 0 ? `, pet(s): ${nomesPets.join(', ')}` : '') +
-      '. Cumprimente pelo nome. (Para ids de pets ou dados completos, chame identificar_tutor quando precisar.)',
+      (opts.primeira
+        ? '. Cumprimente pelo nome.'
+        : '. Identificado pelo telefone desta conversa: o nome e os pets que você já usou nas mensagens anteriores vieram daqui e estão CORRETOS — nunca peça desculpa por ter usado o nome nem diga que não sabe quem é.') +
+      ' (Para ids de pets ou dados completos, chame identificar_tutor quando precisar.)',
   ]
 
   // Agendamento ativo já marcado: evita a IA tratar "preciso adiar"/"atrasou"/
@@ -193,7 +204,9 @@ export async function montarInfoClienteNovo(telefone: string): Promise<string | 
 
   if (revisoes.length > 0) {
     linhas.push(
-      'REVISÃO GRATUITA DISPONÍVEL para este cliente — mencione na sua primeira resposta como LEMBRETE SECUNDÁRIO, nunca como assunto principal: primeiro apresente-se e pergunte como pode ajudar (ou responda o que ele pediu), e só então acrescente UMA linha leve no final (ex.: "Aliás, vi que a Cacau ainda não marcou a revisão gratuita da ultra — quer aproveitar e marcar?"). NÃO despeje prazo e restrição de horário nesse primeiro momento — esses detalhes só quando o cliente demonstrar interesse (a restrição de horário SEMPRE antes de perguntar a data):',
+      !opts.primeira
+        ? 'REVISÃO GRATUITA DISPONÍVEL para este cliente (já foi mencionada no começo da conversa: NÃO ofereça de novo por conta própria; use estes dados só se ele falar de revisão/retorno):'
+        : 'REVISÃO GRATUITA DISPONÍVEL para este cliente — mencione na sua primeira resposta como LEMBRETE SECUNDÁRIO, nunca como assunto principal: primeiro apresente-se e pergunte como pode ajudar (ou responda o que ele pediu), e só então acrescente UMA linha leve no final (ex.: "Aliás, vi que a Cacau ainda não marcou a revisão gratuita da ultra — quer aproveitar e marcar?"). NÃO despeje prazo e restrição de horário nesse primeiro momento — esses detalhes só quando o cliente demonstrar interesse (a restrição de horário SEMPRE antes de perguntar a data):',
     )
     for (const r of revisoes) {
       linhas.push(

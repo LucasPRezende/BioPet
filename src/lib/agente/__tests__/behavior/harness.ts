@@ -9,6 +9,8 @@
 import { responder, type ToolExecutor } from '@/lib/agente/orquestrador'
 import { infoDiaEspecial } from '@/lib/feriados'
 import { pagamentoAdiantadoEmDinheiro, AVISO_PAGAMENTO_ADIANTADO } from '@/lib/agente/pagamento-adiantado'
+import { montarExamesPorAtendente } from '@/lib/agente/exames-por-atendente'
+import { comLembreteDeResposta } from '@/lib/agente/lembrete-transferencia'
 import { appendFileSync } from 'node:fs'
 
 const TELEFONE = '5524999999999'
@@ -50,13 +52,22 @@ const PRECOS = {
       duracao_minutos: 15,
     },
   ],
-  testes_rapidos: {
-    exames: [
-      { nome: 'Combo FIV / FeLV', valor_definido: true, pix: 160, cartao_total: 170 },
-      { nome: 'Leptospirose', valor_definido: false },
+  // Mesmo formato da rota real (montarExamesPorAtendente): teste rápido, PCR e
+  // bioquímica — a BioPet faz, só o atendente marca.
+  ...montarExamesPorAtendente({
+    testesRapidos: [
+      { nome: 'Combo FIV / FeLV', preco_pix: 160, preco_cartao: 170 },
+      { nome: 'Leptospirose', preco_pix: 0, preco_cartao: 0 },
     ],
-  },
-  bioquimica: { exames: [] },
+    pcr: [
+      { nome: 'Babesia spp.', codigo: 'PC07-0', preco_pix: 360, preco_cartao: 380 },
+      { nome: 'Ehrlichia spp.', codigo: 'PC08-0', preco_pix: 360, preco_cartao: 380 },
+      { nome: 'Doenças do Carrapato (4 agentes)', codigo: 'PC21-0', preco_pix: 420, preco_cartao: 450 },
+      { nome: 'Painel Hemoparasitas Biopet (Erlichia, Babesia, Anaplasma e Leishmaniose)', codigo: '', preco_pix: 500, preco_cartao: 540 },
+      { nome: 'Mycoplasma felis', codigo: 'PF06-0', preco_pix: 360, preco_cartao: 380 },
+    ],
+    bioquimica: [],
+  }),
 }
 
 /**
@@ -88,10 +99,17 @@ const HORARIOS_PARA_SUGERIR_TARDE = HORARIOS_LIVRES
   .filter(hora => hora >= '12:00' && hora <= '15:00')
 
 /** Data ISO (YYYY-MM-DD) relativa a hoje — evita fixture com prazo fixo que expira sozinho com o tempo real. */
+function isoLocal(d: Date): string {
+  // Data LOCAL (não toISOString, que é UTC): depois das 21h em Brasília o UTC já
+  // é o dia seguinte e o "feriado falso" caía numa quinta, quebrando os testes à noite.
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
 function isoOffset(dias: number): string {
   const d = new Date()
   d.setDate(d.getDate() + dias)
-  return d.toISOString().slice(0, 10)
+  return isoLocal(d)
 }
 
 /**
@@ -103,7 +121,7 @@ function proximaQuartaFutura(): string {
   const d = new Date()
   d.setDate(d.getDate() + 3)
   while (d.getDay() !== 3) d.setDate(d.getDate() + 1)
-  return d.toISOString().slice(0, 10)
+  return isoLocal(d)
 }
 export const FERIADO_FAKE = proximaQuartaFutura()
 const FERIADOS_FAKE = [{ data: FERIADO_FAKE, nome: 'Nossa Senhora Aparecida' }]
@@ -314,7 +332,7 @@ function fakeResultado(
     case 'remarcar_agendamento':return { sucesso: true }
     case 'listar_laudos':       return LAUDOS
     case 'enviar_laudo':        return { enviado: true }
-    case 'transferir_humano':   return { sucesso: true, retorno_em_horas: 2 }
+    case 'transferir_humano':   return comLembreteDeResposta({ sucesso: true })
     default:                    return { erro: true, mensagem: `tool desconhecida: ${nome}` }
   }
 }

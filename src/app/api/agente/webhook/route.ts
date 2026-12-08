@@ -113,13 +113,13 @@ async function processar(
     }
 
     // Contexto de mensagens enviadas FORA da IA (sistema/humano) na mesma thread.
-    // Na PRIMEIRA mensagem da conversa, injeta também quem é o cliente + revisões
-    // gratuitas disponíveis (a IA oferece proativamente sem depender de tool).
+    // Quem é o cliente (nome, pets, revisões) vai em TODA mensagem; só a oferta
+    // proativa da revisão é restrita à primeira (ver montarInfoClienteNovo).
     const primeira = estado.historico.length === 0
     const [contexto, cfg, infoCliente] = await Promise.all([
       contextoPendente(telefone),
       getConfigPromptAgente(),
-      primeira ? montarInfoClienteNovo(telefone).catch(() => undefined) : Promise.resolve(undefined),
+      montarInfoClienteNovo(telefone, { primeira }).catch(() => undefined),
     ])
 
     const { resposta, historico } = await responder(telefone, texto, estado.historico, {
