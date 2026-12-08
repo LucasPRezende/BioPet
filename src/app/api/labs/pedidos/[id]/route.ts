@@ -27,7 +27,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const { data, error } = await supabase
     .from('pedido_lab')
-    .select(`${PEDIDO_COLS}, tutores(nome, telefone), pets(nome, especie), clinicas(nome), veterinarios(nome), lab_fatura(id, status, vencimento), pedido_lab_item(${ITEM_COLS}, lab_laboratorios(nome))`)
+    .select(`${PEDIDO_COLS}, tutores(nome, telefone), pets(nome, especie), clinicas(nome), veterinarios(nome), lab_fatura!fatura_id(id, status, vencimento), pedido_lab_item(${ITEM_COLS}, lab_laboratorios(nome))`)
     .eq('id', pedidoId)
     .maybeSingle()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
