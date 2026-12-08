@@ -6,14 +6,15 @@
 //              com vencimento sugerido pelo dia configurado no cadastro.
 //   faturas:   lab_fatura com nome do pagador, qtd de pedidos e flag vencida.
 //              ?status=aberta|vencida|paga|cancelada filtra.
-// POST → gera a fatura de um pagador. Pedidos e total são recalculados aqui;
-//        o front só escolhe o pagador, o vencimento e (opcional) quais pedidos.
+// POST → gera a fatura de um pagador. Pedidos são recalculados aqui e a gravação
+//        é feita pela função lab_gerar_fatura (v59), numa transação só, que soma
+//        o total no banco. O front só escolhe pagador, vencimento e (opcional) pedidos.
 
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import {
-  agruparAFaturar, dataSP, faturaVencida, pagadorDoPedido, round2, vencimentoFatura,
+  agruparAFaturar, dataSP, erroFuncaoFatura, faturaVencida, pagadorDoPedido, round2, vencimentoFatura,
 } from '@/lib/lab-financeiro'
 
 async function exigirAdmin(request: NextRequest) {
@@ -135,12 +136,13 @@ export async function GET(request: NextRequest) {
   // Qtd de pedidos por fatura
   const qtdPorFatura = new Map<number, number>()
   if (faturas.length) {
+    // Pelo histórico (v59): fatura cancelada continua contando o que tinha
     const { data: pf } = await supabase
-      .from('pedido_lab')
-      .select('id, fatura_id')
+      .from('lab_fatura_pedido')
+      .select('fatura_id, pedido_id')
       .in('fatura_id', faturas.map(f => f.id))
-    for (const p of (pf ?? []) as { fatura_id: number | null }[]) {
-      if (p.fatura_id) qtdPorFatura.set(p.fatura_id, (qtdPorFatura.get(p.fatura_id) ?? 0) + 1)
+    for (const p of (pf ?? []) as { fatura_id: number }[]) {
+      qtdPorFatura.set(p.fatura_id, (qtdPorFatura.get(p.fatura_id) ?? 0) + 1)
     }
   }
 
@@ -290,54 +292,29 @@ export async function POST(request: NextRequest) {
   }
 
   const ids = selecionados.map(p => p.id)
-  const valorTotal = round2(selecionados.reduce((s, p) => s + Number(p.valor_total), 0))
 
-  // ── Cria a fatura ──
-  const { data: fatura, error: errIns } = await supabase
+  // ── Gera a fatura numa transação só (migration v59): trava os pedidos,
+  //    confere de novo que podem entrar, grava fatura + histórico + pedidos.
+  //    O total é somado no banco.
+  const { data: faturaId, error: errRpc } = await supabase.rpc('lab_gerar_fatura', {
+    p_clinica_id:  clinicaId,
+    p_vet_id:      vetId,
+    p_vencimento:  vencimento,
+    p_pedido_ids:  ids,
+    p_observacoes: observacoes,
+    p_criado_por:  session.userId,
+  })
+  if (errRpc || !faturaId) {
+    const t = erroFuncaoFatura(errRpc?.message)
+    if (t.status === 500) console.error('[labs/faturas POST lab_gerar_fatura]', errRpc)
+    return NextResponse.json({ error: t.error }, { status: t.status })
+  }
+
+  const { data: fatura } = await supabase
     .from('lab_fatura')
-    .insert({
-      clinica_id:  clinicaId,
-      vet_id:      vetId,
-      vencimento,
-      valor_total: valorTotal,
-      status:      'aberta',
-      observacoes,
-      criado_por:  session.userId,
-    })
     .select('id, clinica_id, vet_id, vencimento, valor_total, status, observacoes, criado_em')
-    .single()
-  if (errIns || !fatura) {
-    console.error('[labs/faturas POST insert]', errIns)
-    return NextResponse.json({ error: 'Erro ao criar a fatura.' }, { status: 500 })
-  }
-  const faturaId = (fatura as { id: number }).id
+    .eq('id', faturaId as number)
+    .maybeSingle()
 
-  // ── Prende os pedidos à fatura (só os que continuam livres) ──
-  const { data: presos, error: errUpd } = await supabase
-    .from('pedido_lab')
-    .update({ fatura_id: faturaId, status_pagamento: 'faturado' })
-    .in('id', ids)
-    .is('fatura_id', null)
-    .eq('status_pagamento', 'pendente')
-    .eq('forma_cobranca', 'fatura')
-    .neq('status', 'cancelado')
-    .select('id')
-
-  const qtdPresos = (presos ?? []).length
-  if (errUpd || qtdPresos !== ids.length) {
-    // Outro usuário pegou algum pedido no meio: desfaz tudo
-    await supabase.from('pedido_lab')
-      .update({ fatura_id: null, status_pagamento: 'pendente' })
-      .eq('fatura_id', faturaId)
-    await supabase.from('lab_fatura').delete().eq('id', faturaId)
-    if (errUpd) {
-      console.error('[labs/faturas POST update pedidos]', errUpd)
-      return NextResponse.json({ error: 'Erro ao vincular os pedidos à fatura.' }, { status: 500 })
-    }
-    return NextResponse.json({
-      error: 'Algum pedido mudou enquanto a fatura era gerada (outra fatura, pagamento ou cancelamento). Recarregue e tente de novo.',
-    }, { status: 409 })
-  }
-
-  return NextResponse.json({ ok: true, fatura: { ...fatura, qtd_pedidos: ids.length } }, { status: 201 })
+  return NextResponse.json({ ok: true, fatura: { ...(fatura ?? { id: faturaId }), qtd_pedidos: ids.length } }, { status: 201 })
 }

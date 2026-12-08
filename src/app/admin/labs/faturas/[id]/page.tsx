@@ -14,6 +14,7 @@ interface Fatura {
   vencimento:      string
   valor_total:     number
   status:          'aberta' | 'paga' | 'cancelada'
+  cancelada_em?:   string | null
   forma_pagamento: string | null
   pago_em:         string | null
   observacoes:     string | null
@@ -319,6 +320,9 @@ export default function FaturaLabPage() {
               <span className={`inline-block mt-1 text-[11px] font-bold tracking-widest border-2 rounded px-2 py-0.5 ${statusCor}`}>
                 {statusTexto}
               </span>
+              {fatura.status === 'cancelada' && fatura.cancelada_em && (
+                <p className="text-[11px] text-gray-500 mt-1">Cancelada em {fmtInstante(fatura.cancelada_em)}</p>
+              )}
               {fatura.status === 'paga' && (
                 <p className="text-[11px] text-gray-500 mt-1">
                   Pago em {fmtInstante(fatura.pago_em)}{fatura.forma_pagamento ? ` · ${ROTULO_FORMA[fatura.forma_pagamento] ?? fatura.forma_pagamento}` : ''}

@@ -59,7 +59,59 @@ function builder(tabela: string) {
   return b
 }
 
-vi.mock('@/lib/supabase', () => ({ supabase: { from: (t: string) => builder(t) } }))
+// Funções do banco (migration v59) reproduzidas em memória com a MESMA regra do
+// SQL: o teste cobre a rota usando a função; o SQL em si é conferido no DEV.
+type RespRpc = { data: unknown; error: { message: string } | null }
+const falha = (message: string): RespRpc => ({ data: null, error: { message } })
+const rpcs: Record<string, (a: Record<string, unknown>) => RespRpc> = {
+  lab_gerar_fatura: a => {
+    antesDoUpdate?.('pedido_lab')   // outro usuário mexe antes da trava
+    const clin = a.p_clinica_id as number | null
+    const vet  = a.p_vet_id as number | null
+    if ((clin === null) === (vet === null)) return falha('LAB_PAGADOR_INVALIDO')
+    const ids = Array.from(new Set(a.p_pedido_ids as number[]))
+    if (!ids.length) return falha('LAB_SEM_PEDIDOS')
+    const eleg = db.pedido_lab.filter(p => ids.includes(p.id as number)
+      && p.forma_cobranca === 'fatura' && p.status !== 'cancelado'
+      && (p.fatura_id ?? null) === null && p.status_pagamento === 'pendente'
+      && (clin !== null ? p.clinica_id === clin : (p.vet_id === vet && (p.clinica_id ?? null) === null)))
+    if (eleg.length !== ids.length) return falha('LAB_PEDIDO_INELEGIVEL')
+    const id = proximoId++
+    const total = Math.round(eleg.reduce((s, p) => s + Number(p.valor_total), 0) * 100) / 100
+    db.lab_fatura.push({ id, clinica_id: clin, vet_id: vet, vencimento: a.p_vencimento, valor_total: total,
+      status: 'aberta', observacoes: a.p_observacoes, criado_por: a.p_criado_por, criado_em: new Date().toISOString(),
+      forma_pagamento: null, pago_em: null, cancelada_em: null, cancelada_por: null })
+    ;(db.lab_fatura_pedido ??= []).push(...eleg.map(p => ({ fatura_id: id, pedido_id: p.id, valor: p.valor_total })))
+    for (const p of eleg) Object.assign(p, { fatura_id: id, status_pagamento: 'faturado' })
+    return { data: id, error: null }
+  },
+  lab_pagar_fatura: a => mudarFatura(a.p_fatura_id as number, 'aberta',
+    { status: 'paga', forma_pagamento: a.p_forma, pago_em: a.p_pago_em },
+    { status_pagamento: 'pago', forma_pagamento: a.p_forma, pago_em: a.p_pago_em, recebido_por: a.p_recebido_por }),
+  lab_cancelar_fatura: a => mudarFatura(a.p_fatura_id as number, 'aberta',
+    { status: 'cancelada', cancelada_em: new Date().toISOString(), cancelada_por: a.p_cancelada_por },
+    { status_pagamento: 'pendente', fatura_id: null }),
+  lab_estornar_fatura: a => mudarFatura(a.p_fatura_id as number, 'paga',
+    { status: 'aberta', forma_pagamento: null, pago_em: null },
+    { status_pagamento: 'faturado', forma_pagamento: null, pago_em: null, recebido_por: null }),
+}
+function mudarFatura(id: number, exigido: string, naFatura: Linha, nosPedidos: Linha): RespRpc {
+  antesDoUpdate?.('lab_fatura')
+  const f = db.lab_fatura.find(x => x.id === id)
+  if (!f) return falha('LAB_FATURA_NAO_ENCONTRADA')
+  if (f.status !== exigido) return falha(`LAB_FATURA_STATUS:${f.status}`)
+  Object.assign(f, naFatura)
+  for (const p of db.pedido_lab.filter(p => p.fatura_id === id)) Object.assign(p, nosPedidos)
+  return { data: null, error: null }
+}
+const chamadasRpc: string[] = []
+
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    from: (t: string) => builder(t),
+    rpc: async (nome: string, args: Record<string, unknown>) => { chamadasRpc.push(nome); return rpcs[nome](args) },
+  },
+}))
 vi.mock('@/lib/system-auth', () => ({
   SESSION_COOKIE_NAME: 'sys_session',
   parseSystemSession: async () => sessao,
@@ -94,6 +146,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-08T15:00:00Z'))
   sessao = { userId: 5, role: 'admin' }
   antesDoUpdate = null
+  chamadasRpc.length = 0
   proximoId = 500
   db = {
     clinicas: [
@@ -116,6 +169,7 @@ beforeEach(() => {
       pedido(9, { clinica_id: 1, valor_total: 999, status_pagamento: 'pago' }),
     ],
     lab_fatura: [],
+    lab_fatura_pedido: [],
     tutores: [{ id: 1, nome: 'Maria', telefone: '21900000000' }],
     pets: [{ id: 1, nome: 'Rex', especie: 'canina' }],
     pedido_lab_item: [],
@@ -166,6 +220,7 @@ describe('GET /api/labs/faturas', () => {
       { id: 12, clinica_id: null, vet_id: 3, vencimento: '2026-11-01', valor_total: 500, status: 'paga',  criado_em: '2026-10-20T10:00:00Z' },
     ]
     db.pedido_lab.push(pedido(20, { clinica_id: 1, fatura_id: 10, status_pagamento: 'faturado', valor_total: 80 }))
+    db.lab_fatura_pedido = [{ fatura_id: 10, pedido_id: 20, valor: 80 }]
 
     const j = await (await GET_FATURAS(req('/api/labs/faturas'))).json()
     const f10 = j.faturas.find((f: Linha) => f.id === 10)
@@ -214,6 +269,11 @@ describe('POST /api/labs/faturas', () => {
     const f = db.lab_fatura[0]
     expect(f).toMatchObject({ clinica_id: 1, vet_id: null, vencimento: '2026-12-20', valor_total: 150.5, status: 'aberta', criado_por: 5, observacoes: 'dez/26' })
     for (const id of [1, 2]) expect(pedidoDb(id)).toMatchObject({ fatura_id: f.id, status_pagamento: 'faturado' })
+    expect(chamadasRpc).toEqual(['lab_gerar_fatura'])
+    expect(db.lab_fatura_pedido).toEqual([
+      { fatura_id: f.id, pedido_id: 1, valor: 100 },
+      { fatura_id: f.id, pedido_id: 2, valor: 50.5 },
+    ])
     // os outros não mudam
     expect(pedidoDb(3)).toMatchObject({ fatura_id: null, status_pagamento: 'pendente' })
     expect(pedidoDb(6).fatura_id).toBe(77)
@@ -240,7 +300,7 @@ describe('POST /api/labs/faturas', () => {
     expect(db.lab_fatura).toHaveLength(0)
   })
 
-  it('pedido pego por outra fatura no meio → desfaz (apaga a fatura) e devolve 409', async () => {
+  it('pedido pego por outra fatura no meio → a função recusa sem gravar nada e devolve 409', async () => {
     antesDoUpdate = tabela => {
       if (tabela === 'pedido_lab' && pedidoDb(2).fatura_id === null) {
         Object.assign(pedidoDb(2), { fatura_id: 999, status_pagamento: 'faturado' })
@@ -251,6 +311,7 @@ describe('POST /api/labs/faturas', () => {
     expect(db.lab_fatura).toHaveLength(0)
     expect(pedidoDb(1)).toMatchObject({ fatura_id: null, status_pagamento: 'pendente' })
     expect(pedidoDb(2).fatura_id).toBe(999)
+    expect(db.lab_fatura_pedido).toHaveLength(0)
   })
 })
 
@@ -261,6 +322,10 @@ describe('PATCH /api/labs/faturas/[id]', () => {
     ]
     Object.assign(pedidoDb(1), { fatura_id: 50, status_pagamento: 'faturado' })
     Object.assign(pedidoDb(2), { fatura_id: 50, status_pagamento: 'faturado' })
+    db.lab_fatura_pedido = [
+      { fatura_id: 50, pedido_id: 1, valor: 100 },
+      { fatura_id: 50, pedido_id: 2, valor: 50.5 },
+    ]
   })
   const patch = (body: unknown, id = 50) => PATCH_FATURA(req(`/api/labs/faturas/${id}`, 'PATCH', body), params(id))
   const fatura = () => db.lab_fatura.find(f => f.id === 50)!
@@ -292,6 +357,27 @@ describe('PATCH /api/labs/faturas/[id]', () => {
     const j = await (await GET_FATURAS(req('/api/labs/faturas'))).json()
     const c1 = j.a_faturar.find((g: Linha) => g.clinica_id === 1)
     expect(c1.pedido_ids.sort()).toEqual([1, 2])
+    expect(fatura().cancelada_por).toBe(5)
+  })
+
+  it('fatura cancelada continua mostrando os pedidos que tinha (histórico)', async () => {
+    await patch({ acao: 'cancelar' })
+    // pedido 1 sofre reajuste depois e entra em outra fatura: a cancelada mostra o valor de quando entrou
+    Object.assign(pedidoDb(1), { valor_total: 120, fatura_id: 51, status_pagamento: 'faturado' })
+    const j = await (await GET_FATURA(req('/api/labs/faturas/50'), params(50))).json()
+    expect(j.fatura.status).toBe('cancelada')
+    expect(j.pedidos.map((p: Linha) => [p.id, p.valor_total])).toEqual(expect.arrayContaining([[1, 100], [2, 50.5]]))
+    expect(j.soma_pedidos).toBe(150.5)
+    const lista = await (await GET_FATURAS(req('/api/labs/faturas?status=cancelada'))).json()
+    expect(lista.faturas[0]).toMatchObject({ id: 50, qtd_pedidos: 2 })
+  })
+
+  it('fatura que mudou de status entre a conferência e a função → 409 sem mexer nos pedidos', async () => {
+    antesDoUpdate = tabela => { if (tabela === 'lab_fatura') fatura().status = 'cancelada' }
+    const r = await patch({ acao: 'pagar', forma_pagamento: 'pix' })
+    expect(r.status).toBe(409)
+    expect((await r.json()).error).toContain('cancelada')
+    expect(pedidoDb(1).status_pagamento).toBe('faturado')
   })
 
   it('não paga fatura cancelada', async () => {

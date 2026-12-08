@@ -6,13 +6,15 @@
 //         { acao: 'vencimento', vencimento }             só aberta
 //         { acao: 'estornar' }                           paga → aberta (pedidos voltam a faturado)
 //
-// Toda mudança de status é condicionada ao status atual no próprio UPDATE,
-// para dois cliques simultâneos não baixarem/cancelarem a mesma fatura duas vezes.
+// Pagar, cancelar e estornar são feitos pelas funções do banco (migration v59),
+// cada uma numa transação só: trava a fatura, confere o status e atualiza
+// fatura + pedidos juntos. Os pedidos da fatura vêm do histórico
+// (lab_fatura_pedido), então fatura cancelada continua mostrando o que tinha.
 
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
-import { dataSP, faturaVencida, FORMAS_PAGAMENTO, round2 } from '@/lib/lab-financeiro'
+import { dataSP, erroFuncaoFatura, faturaVencida, FORMAS_PAGAMENTO, round2 } from '@/lib/lab-financeiro'
 
 async function exigirAdmin(request: NextRequest) {
   const cookie = request.cookies.get(SESSION_COOKIE_NAME)?.value
@@ -45,12 +47,13 @@ interface FaturaRow {
   pago_em:         string | null
   observacoes:     string | null
   criado_em:       string
+  cancelada_em:    string | null
 }
 
 async function carregarFatura(id: number) {
   return supabase
     .from('lab_fatura')
-    .select('id, clinica_id, vet_id, vencimento, valor_total, status, forma_pagamento, pago_em, observacoes, criado_em')
+    .select('id, clinica_id, vet_id, vencimento, valor_total, status, forma_pagamento, pago_em, observacoes, criado_em, cancelada_em')
     .eq('id', id)
     .maybeSingle()
 }
@@ -99,12 +102,22 @@ export async function GET(
       : { tipo: 'vet', id: fatura.vet_id, nome: `Vet #${fatura.vet_id}` }
   }
 
-  // ── Pedidos ──
-  const { data: pedData } = await supabase
-    .from('pedido_lab')
-    .select('id, criado_em, tutor_id, pet_id, valor_total, status, status_pagamento, observacoes')
+  // ── Pedidos (pelo histórico: vale também para fatura cancelada) ──
+  const { data: histData } = await supabase
+    .from('lab_fatura_pedido')
+    .select('pedido_id, valor')
     .eq('fatura_id', id)
-    .order('criado_em', { ascending: true })
+  const valorNaFatura = new Map(((histData ?? []) as { pedido_id: number; valor: number }[])
+    .map(h => [h.pedido_id, Number(h.valor)]))
+  const idsHistorico = Array.from(valorNaFatura.keys())
+
+  const { data: pedData } = idsHistorico.length
+    ? await supabase
+        .from('pedido_lab')
+        .select('id, criado_em, tutor_id, pet_id, valor_total, status, status_pagamento, observacoes')
+        .in('id', idsHistorico)
+        .order('criado_em', { ascending: true })
+    : { data: [] }
   const pedidosRaw = (pedData ?? []) as {
     id: number; criado_em: string; tutor_id: number; pet_id: number; valor_total: number
     status: string; status_pagamento: string; observacoes: string | null
@@ -140,7 +153,7 @@ export async function GET(
     tutor:            tutores.get(p.tutor_id)?.nome ?? null,
     pet:              pets.get(p.pet_id)?.nome ?? null,
     especie:          pets.get(p.pet_id)?.especie ?? null,
-    valor_total:      Number(p.valor_total),
+    valor_total:      valorNaFatura.get(p.id) ?? Number(p.valor_total),
     status:           p.status,
     status_pagamento: p.status_pagamento,
     itens:            itensPorPedido.get(p.id) ?? [],
@@ -228,48 +241,37 @@ export async function PATCH(
     return NextResponse.json({ error: msg }, { status: 409 })
   }
 
-  // ── Atualiza a fatura (condicionado ao status atual) ──
-  const valoresFatura: Record<string, unknown> =
-    acao === 'pagar'      ? { status: 'paga', forma_pagamento: forma, pago_em: pagoEm } :
-    acao === 'cancelar'   ? { status: 'cancelada' } :
-    acao === 'vencimento' ? { vencimento: novoVencimento } :
-                            { status: 'aberta', forma_pagamento: null, pago_em: null }
-
-  const { data: atualizada, error: errUpd } = await supabase
-    .from('lab_fatura')
-    .update(valoresFatura)
-    .eq('id', id)
-    .eq('status', statusExigido)
-    .select('id')
-  if (errUpd) {
-    console.error('[labs/faturas/[id] PATCH update fatura]', errUpd)
-    return NextResponse.json({ error: 'Erro ao atualizar a fatura.' }, { status: 500 })
-  }
-  if (!atualizada || atualizada.length === 0) {
-    return NextResponse.json({ error: 'A fatura mudou de status no meio da operação. Recarregue a página.' }, { status: 409 })
-  }
-
+  // ── Vencimento: um campo só, update condicionado ao status ──
   if (acao === 'vencimento') {
+    const { data: atualizada, error: errUpd } = await supabase
+      .from('lab_fatura')
+      .update({ vencimento: novoVencimento })
+      .eq('id', id)
+      .eq('status', 'aberta')
+      .select('id')
+    if (errUpd) {
+      console.error('[labs/faturas/[id] PATCH vencimento]', errUpd)
+      return NextResponse.json({ error: 'Erro ao atualizar a fatura.' }, { status: 500 })
+    }
+    if (!atualizada || atualizada.length === 0) {
+      return NextResponse.json({ error: 'A fatura mudou de status no meio da operação. Recarregue a página.' }, { status: 409 })
+    }
     return NextResponse.json({ ok: true })
   }
 
-  // ── Reflete nos pedidos da fatura ──
-  const valoresPedidos: Record<string, unknown> =
-    acao === 'pagar'    ? { status_pagamento: 'pago', forma_pagamento: forma, pago_em: pagoEm, recebido_por: session.userId } :
-    acao === 'cancelar' ? { status_pagamento: 'pendente', fatura_id: null } :
-                          { status_pagamento: 'faturado', forma_pagamento: null, pago_em: null, recebido_por: null }
-
-  const { error: errPed } = await supabase
-    .from('pedido_lab')
-    .update(valoresPedidos)
-    .eq('fatura_id', id)
-  if (errPed) {
-    console.error('[labs/faturas/[id] PATCH update pedidos]', errPed)
-    // Volta a fatura para o estado anterior para não ficar inconsistente
-    await supabase.from('lab_fatura').update({
-      status: fatura.status, forma_pagamento: fatura.forma_pagamento, pago_em: fatura.pago_em,
-    }).eq('id', id)
-    return NextResponse.json({ error: 'Erro ao atualizar os pedidos da fatura.' }, { status: 500 })
+  // ── Pagar / cancelar / estornar: função do banco, transação única ──
+  const { error: errRpc } =
+    acao === 'pagar'
+      ? await supabase.rpc('lab_pagar_fatura', {
+          p_fatura_id: id, p_forma: forma, p_pago_em: pagoEm, p_recebido_por: session.userId,
+        })
+      : acao === 'cancelar'
+        ? await supabase.rpc('lab_cancelar_fatura', { p_fatura_id: id, p_cancelada_por: session.userId })
+        : await supabase.rpc('lab_estornar_fatura', { p_fatura_id: id })
+  if (errRpc) {
+    const t = erroFuncaoFatura(errRpc.message)
+    if (t.status === 500) console.error(`[labs/faturas/[id] PATCH ${acao}]`, errRpc)
+    return NextResponse.json({ error: t.error }, { status: t.status })
   }
 
   return NextResponse.json({ ok: true })

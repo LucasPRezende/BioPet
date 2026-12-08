@@ -3,7 +3,7 @@ import {
   round2, precoPorMargem, precoVendaLab, tipoCobrancaFromOrigem, formaCobrancaPedido,
   transicaoValida, podeCancelar, podeMarcarPago, dataSP, competencia,
   vencimentoFatura, vencimentoPagamentoLab, agruparAPagar, agruparAFaturar,
-  pagadorDoPedido, faturaVencida, resumoLucro, type LabConfig,
+  pagadorDoPedido, faturaVencida, resumoLucro, erroFuncaoFatura, type LabConfig,
 } from '../lab-financeiro'
 
 const LAB_PADRAO = { margem_cliente_pct: 50, margem_parceiro_pct: 30 }
@@ -183,5 +183,19 @@ describe('lucro (15.11)', () => {
   })
   it('sem receita, margem nula', () => {
     expect(resumoLucro([]).margem_pct).toBeNull()
+  })
+})
+
+describe('erros das funções de fatura (15.15)', () => {
+  it('traduz os códigos do banco', () => {
+    expect(erroFuncaoFatura('LAB_PEDIDO_INELEGIVEL').status).toBe(409)
+    expect(erroFuncaoFatura('LAB_FATURA_STATUS:paga')).toEqual({ status: 409, error: 'A fatura está paga: recarregue a página.' })
+    expect(erroFuncaoFatura('LAB_FATURA_NAO_ENCONTRADA').status).toBe(404)
+    expect(erroFuncaoFatura('LAB_SEM_PEDIDOS').status).toBe(400)
+    expect(erroFuncaoFatura('LAB_PAGADOR_INVALIDO').status).toBe(400)
+  })
+  it('erro desconhecido ou função ausente (v59 não rodada) → 500', () => {
+    expect(erroFuncaoFatura('Could not find the function public.lab_gerar_fatura').status).toBe(500)
+    expect(erroFuncaoFatura(undefined).status).toBe(500)
   })
 })

@@ -233,15 +233,15 @@ A BioPet encaminha exames a laboratórios que recolhem a amostra (sem frete) e r
 | 15.10 | Pedido guarda **snapshot** de custo e preço de cada exame: reajuste de tabela não muda pedido já feito. | `pedido_lab_item` | 🆕 |
 | 15.11 | **Lucro** = preço cobrado − custo do lab. Pedido cancelado não entra em receita, custo nem lucro. O financeiro separa recebido de a receber e mostra a posição atual (a receber de tutores, faturas abertas/vencidas, a faturar, a pagar aos labs). | `resumoLucro`, `api/labs/financeiro` | 🆕 |
 | 15.12 | Só **admin** abre as telas `/admin/labs/*` (usuário comum é mandado para Laudos) e usa as rotas `api/labs/*`. | `middleware.ts`, rotas `labs/*` | 🆕 |
+| 15.13 | Regra de pagamento de cada lab (decidido em 08/12/2026): **Labocani** é paga **por pedido, à vista** (assim que a amostra é enviada); **Hormonalle** é **mensal, vence dia 10** do mês seguinte. | `migration_v58`, `lab_laboratorios` | — |
+| 15.14 | **Reajuste de tabela** dos labs é feito pelo chat: o Lucas manda os preços novos e o Claude atualiza o `custo` no banco (mostrando a lista de mudanças antes). O preço de venda acompanha pela margem, exceto exame ajustado à mão; pedido já feito não muda (snapshot). | `lab_exames.custo` | — |
+| 15.15 | Gerar, pagar, cancelar e estornar fatura acontecem cada um numa **transação única no banco** (funções `lab_gerar_fatura`, `lab_pagar_fatura`, `lab_cancelar_fatura`, `lab_estornar_fatura`, migration v59): ou tudo é gravado, ou nada. A função trava os registros e confere de novo o status, então duas pessoas ao mesmo tempo não pegam o mesmo pedido nem baixam a fatura duas vezes. | `migration_v59`, `erroFuncaoFatura` | 🆕 |
+| 15.16 | Cada fatura guarda o **histórico** dos pedidos que entraram nela e o valor de cada um (`lab_fatura_pedido`). Fatura cancelada continua mostrando o que tinha (e quem cancelou e quando), mesmo depois que os pedidos voltam para "a faturar" e entram em outra. | `lab_fatura_pedido`, `api/labs/faturas/[id]` | 🆕 |
 
 **⚠️ Pontos para validar**
-- Labocani e Hormonalle começam como **mensal, vencimento dia 10** — ajustar em `/admin/labs` conforme o combinado com cada lab.
-- A tabela da Labocani é de **fevereiro/2025**; confirmar se ainda vale.
 - Vários exames existem nos dois labs (T4, cortisol, SDMA…); a escolha do lab é manual no pedido.
 - "Coleta agendada" é só um status: o pedido **não** cria horário na Agenda (criar agendamento com valor duplicaria receita no dashboard). Se quiser na agenda, falta decidir como lançar um agendamento sem valor.
-- Fatura **cancelada** solta os pedidos (voltam para "a faturar") e deixa de mostrar quais pedidos tinha.
 - Pagamento ao lab pode cobrir **parte** de um grupo (ex.: o lab cobrou só alguns exames) e aceita valor 0; "Desfazer" apaga o registro sem guardar quem desfez.
-- Gerar/pagar/cancelar fatura são passos separados no banco com desfazer em caso de corrida, não uma transação única (para isso seria uma função no Postgres).
 - O documento de cobrança ainda não tem CNPJ / chave PIX da BioPet.
 
 ---

@@ -180,12 +180,21 @@ ALTER TABLE pedido_lab_item  ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON lab_laboratorios, lab_exames, lab_fatura, lab_pagamento, pedido_lab, pedido_lab_item
   FROM anon, authenticated;
 
-INSERT INTO lab_laboratorios (nome) VALUES ('Labocani'), ('Hormonalle')
+-- Como a BioPet paga cada lab (decidido pelo Lucas em 08/12/2026):
+--   Labocani   → por pedido, à vista (paga assim que manda a amostra)
+--   Hormonalle → mensal, vence dia 10 do mês seguinte
+INSERT INTO lab_laboratorios (nome, pagamento_modo, pagamento_dia_vencimento, pagamento_prazo_dias) VALUES
+  ('Labocani',   'por_pedido', NULL, 0),
+  ('Hormonalle', 'mensal',     10,   0)
 ON CONFLICT (nome) DO NOTHING;
 
+-- Hormonalle pode já existir (branch antiga, só no DEV): completa o dia sem sobrescrever.
 UPDATE lab_laboratorios
-   SET pagamento_dia_vencimento = COALESCE(pagamento_dia_vencimento, 10),
-       contato = COALESCE(contato, CASE nome
+   SET pagamento_dia_vencimento = COALESCE(pagamento_dia_vencimento, 10)
+ WHERE nome = 'Hormonalle' AND pagamento_modo = 'mensal';
+
+UPDATE lab_laboratorios
+   SET contato = COALESCE(contato, CASE nome
          WHEN 'Labocani'   THEN 'Estrada do Areal, 1105, Cabral, Paracambi/RJ · (21) 3678-7726 / (21) 98582-1022 · CNPJ 20.093.692/0001-77'
          WHEN 'Hormonalle' THEN 'Rua Alvorada 1289, 214/215, Vila Olímpia, São Paulo/SP · (11) 5200-0993 / (11) 99372-8585'
        END)

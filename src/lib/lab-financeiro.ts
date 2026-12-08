@@ -353,3 +353,30 @@ export function resumoLucro(pedidos: PedidoResumo[]): ResumoLucro {
     a_receber: round2(receita - recebido),
   }
 }
+
+// ── Erros das funções de fatura no banco (migration v59) ──────────────────────
+
+const ROTULO_STATUS_FATURA: Record<string, string> = {
+  aberta: 'aberta', paga: 'paga', cancelada: 'cancelada',
+}
+
+/**
+ * Traduz o erro devolvido por lab_gerar_fatura / lab_pagar_fatura /
+ * lab_cancelar_fatura / lab_estornar_fatura (RAISE EXCEPTION 'LAB_...') para
+ * status HTTP + mensagem da tela. Erro desconhecido → 500.
+ */
+export function erroFuncaoFatura(mensagem: string | null | undefined): { status: number; error: string } {
+  const m = String(mensagem ?? '')
+  if (m.includes('LAB_PEDIDO_INELEGIVEL')) {
+    return { status: 409, error: 'Algum pedido mudou enquanto a fatura era gerada (outra fatura, pagamento ou cancelamento). Recarregue e tente de novo.' }
+  }
+  if (m.includes('LAB_FATURA_STATUS')) {
+    const st = m.split('LAB_FATURA_STATUS:')[1]?.trim().split(/\s/)[0] ?? ''
+    return { status: 409, error: `A fatura está ${ROTULO_STATUS_FATURA[st] ?? 'com outro status'}: recarregue a página.` }
+  }
+  if (m.includes('LAB_FATURA_NAO_ENCONTRADA')) return { status: 404, error: 'Fatura não encontrada.' }
+  if (m.includes('LAB_SEM_PEDIDOS'))           return { status: 400, error: 'Nenhum pedido a faturar.' }
+  if (m.includes('LAB_PAGADOR_INVALIDO'))      return { status: 400, error: 'Informe a clínica OU o veterinário da fatura.' }
+  if (m.includes('LAB_VENCIMENTO_INVALIDO'))   return { status: 400, error: 'Vencimento inválido.' }
+  return { status: 500, error: 'Erro ao gravar a fatura.' }
+}
