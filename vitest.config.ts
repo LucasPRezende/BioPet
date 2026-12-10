@@ -3,6 +3,11 @@ import { fileURLToPath } from 'node:url'
 
 // Resolve o alias "@/..." (igual ao tsconfig) para o Vitest.
 export default defineConfig({
+  // O tsconfig usa "jsx": "preserve" (quem compila é o Next). Nos testes que
+  // renderizam componente (.tsx) o Vite precisa transformar o JSX ele mesmo.
+  oxc: {
+    jsx: { runtime: 'automatic' },
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
+import { TabelaRelatorio, CardTotal } from '@/components/RelatorioRepasseTabela'
 
 interface AgClinica {
   id:                          number
@@ -215,9 +216,9 @@ function RelatorioRepasseContent() {
         {loading ? (
           <div className="text-center py-16 text-gray-400 print:hidden">Carregando...</div>
         ) : (
-          <div className="bg-white rounded-2xl shadow-2xl print:shadow-none print:rounded-none overflow-hidden">
+          <div data-folha className="bg-white rounded-2xl shadow-2xl print:shadow-none print:rounded-none overflow-hidden print:overflow-visible">
             <div className="h-1.5 bg-gold-stripe" />
-            <div className="p-8">
+            <div className="p-8 print:px-0 print:pb-0">
 
               {/* Cabeçalho */}
               <div className="flex items-start justify-between border-b-2 border-[#19202d] pb-4 mb-6 flex-wrap gap-3">
@@ -256,39 +257,18 @@ function RelatorioRepasseContent() {
 
               {/* Cards de totais */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-                <div className="bg-gray-50 border rounded-lg p-3">
-                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1">Total de exames</p>
-                  <p className="text-xl font-bold text-[#19202d]">{totalExames}</p>
-                </div>
-                <div className="bg-gray-50 border rounded-lg p-3">
-                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1">Valor total</p>
-                  <p className="text-xl font-bold text-[#19202d]">{formatBRL(valorTotal)}</p>
-                </div>
-                <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                  <p className="text-[10px] font-bold text-green-600 uppercase tracking-wide mb-1">Já repassado</p>
-                  <p className="text-xl font-bold text-green-700">{formatBRL(jaRepassado)}</p>
-                </div>
-                <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-3">
-                  <p className="text-[10px] font-bold text-indigo-600 uppercase tracking-wide mb-1">Pendente</p>
-                  <p className="text-xl font-bold text-indigo-700">{formatBRL(pendente)}</p>
-                </div>
+                <CardTotal rotulo="Total de exames" valor={String(totalExames)} tom="gray" />
+                <CardTotal rotulo="Valor total" valor={formatBRL(valorTotal)} tom="gray" />
+                <CardTotal rotulo="Já repassado" valor={formatBRL(jaRepassado)} tom="green" />
+                <CardTotal rotulo="Pendente" valor={formatBRL(pendente)} tom="indigo" />
               </div>
 
               {/* Cards de totais — comissão de teste rápido (BioPet recebeu direto) */}
               {totalComissaoExames > 0 && (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
-                  <div className="bg-gray-50 border rounded-lg p-3">
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1">Exames com comissão</p>
-                    <p className="text-xl font-bold text-[#19202d]">{totalComissaoExames}</p>
-                  </div>
-                  <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                    <p className="text-[10px] font-bold text-green-600 uppercase tracking-wide mb-1">Comissão paga</p>
-                    <p className="text-xl font-bold text-green-700">{formatBRL(comissaoPaga)}</p>
-                  </div>
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                    <p className="text-[10px] font-bold text-amber-600 uppercase tracking-wide mb-1">Comissão a pagar</p>
-                    <p className="text-xl font-bold text-amber-700">{formatBRL(comissaoPendente)}</p>
-                  </div>
+                  <CardTotal rotulo="Exames com comissão" valor={String(totalComissaoExames)} tom="gray" />
+                  <CardTotal rotulo="Comissão paga" valor={formatBRL(comissaoPaga)} tom="green" />
+                  <CardTotal rotulo="Comissão a pagar" valor={formatBRL(comissaoPendente)} tom="amber" />
                 </div>
               )}
 
@@ -327,36 +307,19 @@ function RelatorioRepasseContent() {
                               {exames.length} exame{exames.length !== 1 ? 's' : ''} · repassado {formatBRL(repassadoC)} · pendente {formatBRL(pendenteC)}
                             </p>
                           </div>
-                          <div className="overflow-x-auto print:overflow-visible border border-t-0 rounded-b-lg">
-                            <table className="w-full text-sm">
-                              <thead>
-                                <tr className="border-b bg-gray-50 text-xs text-gray-400 uppercase">
-                                  <th className="text-left py-2 px-3 font-bold">Data</th>
-                                  <th className="text-left py-2 px-3 font-bold">Pet</th>
-                                  <th className="text-left py-2 px-3 font-bold">Tutor</th>
-                                  <th className="text-left py-2 px-3 font-bold">Exame</th>
-                                  <th className="text-right py-2 px-3 font-bold">Valor</th>
-                                  <th className="text-right py-2 px-3 font-bold">Status</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-gray-50">
-                                {exames.map(ag => (
-                                  <tr key={ag.id}>
-                                    <td className="py-2 px-3 text-gray-500 whitespace-nowrap">{formatDate(ag.data_hora)}</td>
-                                    <td className="py-2 px-3 font-semibold text-[#19202d] whitespace-nowrap">{ag.pet_nome}</td>
-                                    <td className="py-2 px-3 text-gray-600 whitespace-nowrap">{primeiroNome(ag.tutor_nome)}</td>
-                                    <td className="py-2 px-3 text-gray-600 whitespace-nowrap">{ag.exame_detalhe}</td>
-                                    <td className="py-2 px-3 text-right text-gray-700 whitespace-nowrap">{formatBRL(ag.valor ?? 0)}</td>
-                                    <td className="py-2 px-3 text-right whitespace-nowrap">
-                                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${ag.repasse_confirmado ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'}`}>
-                                        {ag.repasse_confirmado ? 'Repassado' : 'Pendente'}
-                                      </span>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
+                          <TabelaRelatorio
+                            colunaValor="Valor"
+                            linhas={exames.map(ag => ({
+                              id:     ag.id,
+                              data:   formatDate(ag.data_hora),
+                              pet:    ag.pet_nome,
+                              tutor:  primeiroNome(ag.tutor_nome),
+                              exame:  ag.exame_detalhe,
+                              valor:  formatBRL(ag.valor ?? 0),
+                              status: ag.repasse_confirmado ? 'Repassado' : 'Pendente',
+                              statusClasse: ag.repasse_confirmado ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200',
+                            }))}
+                          />
                         </div>
                       )}
 
@@ -368,36 +331,19 @@ function RelatorioRepasseContent() {
                               {comissaoExames.length} exame{comissaoExames.length !== 1 ? 's' : ''} · pago {formatBRL(comissaoPagaC)} · a pagar {formatBRL(comissaoPendenteC)}
                             </p>
                           </div>
-                          <div className="overflow-x-auto print:overflow-visible border border-t-0 rounded-b-lg">
-                            <table className="w-full text-sm">
-                              <thead>
-                                <tr className="border-b bg-gray-50 text-xs text-gray-400 uppercase">
-                                  <th className="text-left py-2 px-3 font-bold">Data</th>
-                                  <th className="text-left py-2 px-3 font-bold">Pet</th>
-                                  <th className="text-left py-2 px-3 font-bold">Tutor</th>
-                                  <th className="text-left py-2 px-3 font-bold">Exame</th>
-                                  <th className="text-right py-2 px-3 font-bold">Comissão</th>
-                                  <th className="text-right py-2 px-3 font-bold">Status</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-gray-50">
-                                {comissaoExames.map(ag => (
-                                  <tr key={ag.id}>
-                                    <td className="py-2 px-3 text-gray-500 whitespace-nowrap">{formatDate(ag.data_hora)}</td>
-                                    <td className="py-2 px-3 font-semibold text-[#19202d] whitespace-nowrap">{ag.pet_nome}</td>
-                                    <td className="py-2 px-3 text-gray-600 whitespace-nowrap">{primeiroNome(ag.tutor_nome)}</td>
-                                    <td className="py-2 px-3 text-gray-600 whitespace-nowrap">{ag.comissao_exame}</td>
-                                    <td className="py-2 px-3 text-right text-gray-700 whitespace-nowrap">{formatBRL(ag.comissao_valor)}</td>
-                                    <td className="py-2 px-3 text-right whitespace-nowrap">
-                                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${ag.comissao_clinica_confirmada ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
-                                        {ag.comissao_clinica_confirmada ? 'Pago' : 'A pagar'}
-                                      </span>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
+                          <TabelaRelatorio
+                            colunaValor="Comissão"
+                            linhas={comissaoExames.map(ag => ({
+                              id:     ag.id,
+                              data:   formatDate(ag.data_hora),
+                              pet:    ag.pet_nome,
+                              tutor:  primeiroNome(ag.tutor_nome),
+                              exame:  ag.comissao_exame,
+                              valor:  formatBRL(ag.comissao_valor),
+                              status: ag.comissao_clinica_confirmada ? 'Pago' : 'A pagar',
+                              statusClasse: ag.comissao_clinica_confirmada ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-amber-50 text-amber-700 border border-amber-200',
+                            }))}
+                          />
                         </div>
                       )}
                     </div>
