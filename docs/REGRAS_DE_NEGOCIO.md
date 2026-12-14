@@ -217,6 +217,47 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 
 ---
 
+## Etapa 15 — Labs Parceiros sem frete (Labocani e Hormonalle)
+
+A BioPet encaminha exames a laboratórios que recolhem a amostra (sem frete) e revende com margem. Pedido próprio (`pedido_lab`), separado do agendamento. Branch `feature/labs-financeiro`, migration `v58`, catálogo em `seed_labs_v58.sql`. Só **admin** acessa (rotas `api/labs/*`, telas `/admin/labs/*`).
+
+| # | Regra | Onde | Teste |
+|---|-------|------|-------|
+| 15.1 | O catálogo guarda o **custo** de cada exame (tabela do lab). Preço de venda = custo × (1 + margem): **+50% para tutor** e **+30% para clínica/vet**, margens configuráveis por lab. | `precoVendaLab` | 🆕 |
+| 15.2 | Um exame pode ter o preço de cliente e/ou de parceiro **ajustado à mão**; o ajuste ganha da margem só naquela tabela. Limpar o ajuste volta para a margem. | `precoVendaLab`, `api/labs/exames/[id]` | 🆕 |
+| 15.3 | Exame **sob consulta** ou sem custo não tem preço e não entra em pedido. A origem define a tabela: equipe lançando para o tutor → preço cliente; clínica ou vet → preço parceiro. | `precoVendaLab`, `tipoCobrancaFromOrigem` | 🆕 |
+| 15.4 | O **tutor paga na hora**. Clínica e vet têm no cadastro se pagam **na hora** ou **em fatura** (com dia de vencimento sugerido); a forma é gravada no pedido na criação, mudar o cadastro não altera pedidos antigos. | `formaCobrancaPedido`, `api/labs/pagadores` | 🆕 |
+| 15.5 | Ciclo do pedido: confirmado → (coleta agendada) → coletado → enviado ao lab → concluído (resultado recebido). Não pula etapa nem volta. | `transicaoValida` | 🆕 |
+| 15.6 | Cancelar só **antes de enviar ao lab** e sem dinheiro envolvido: pago precisa desfazer o pagamento; faturado precisa cancelar a fatura. "Marcar pago" direto só vale para cobrança na hora; pedido de fatura é quitado pela fatura. | `podeCancelar`, `podeMarcarPago` | 🆕 |
+| 15.7 | Fatura de clínica/vet junta os pedidos de fatura ainda não faturados do mesmo pagador (clínica; sem clínica, o vet). Total calculado no backend. Vencimento sugerido = próximo dia configurado depois de hoje (sem dia: hoje + 7), editável. Paga → todos os pedidos dela ficam pagos; cancelada → os pedidos voltam para "a faturar". | `vencimentoFatura`, `agruparAFaturar`, `api/labs/faturas` | 🆕 |
+| 15.8 | A BioPet passa a **dever ao lab** o custo de cada exame quando o pedido é **enviado**. Cada lab tem sua regra: **mensal** (competência = mês do envio, vence no dia X do mês seguinte) ou **por pedido** (vence N dias após o envio). Datas sempre no fuso de Brasília. | `vencimentoPagamentoLab`, `agruparAPagar` | 🆕 |
+| 15.9 | Pagamento ao lab registra o **previsto** (soma dos custos no sistema, calculado no backend) e o **pago de fato** (fatura do lab), mostrando a diferença. Um pagamento cobre um grupo (lab + competência ou lab + pedido); item não pode ser pago duas vezes. | `api/labs/pagamentos-lab` | 🆕 |
+| 15.10 | Pedido guarda **snapshot** de custo e preço de cada exame: reajuste de tabela não muda pedido já feito. | `pedido_lab_item` | 🆕 |
+| 15.11 | **Lucro** = preço cobrado − custo do lab. Pedido cancelado não entra em receita, custo nem lucro. O financeiro separa recebido de a receber e mostra a posição atual (a receber de tutores, faturas abertas/vencidas, a faturar, a pagar aos labs). | `resumoLucro`, `api/labs/financeiro` | 🆕 |
+| 15.12 | Só **admin** abre as telas `/admin/labs/*` (usuário comum é mandado para Laudos) e usa as rotas `api/labs/*`. | `middleware.ts`, rotas `labs/*` | 🆕 |
+| 15.13 | Regra de pagamento de cada lab (decidido em 08/12/2026): **Labocani** é paga **por pedido, à vista** (assim que a amostra é enviada); **Hormonalle** é **mensal, vence dia 10** do mês seguinte. | `migration_v58`, `lab_laboratorios` | — |
+| 15.14 | **Reajuste de tabela** dos labs é feito pelo chat: o Lucas manda os preços novos e o Claude atualiza o `custo` no banco (mostrando a lista de mudanças antes). O preço de venda acompanha pela margem, exceto exame ajustado à mão; pedido já feito não muda (snapshot). | `lab_exames.custo` | — |
+| 15.15 | Gerar, pagar, cancelar e estornar fatura acontecem cada um numa **transação única no banco** (funções `lab_gerar_fatura`, `lab_pagar_fatura`, `lab_cancelar_fatura`, `lab_estornar_fatura`, migration v59): ou tudo é gravado, ou nada. A função trava os registros e confere de novo o status, então duas pessoas ao mesmo tempo não pegam o mesmo pedido nem baixam a fatura duas vezes. | `migration_v59`, `erroFuncaoFatura` | 🆕 |
+| 15.16 | Cada fatura guarda o **histórico** dos pedidos que entraram nela e o valor de cada um (`lab_fatura_pedido`). Fatura cancelada continua mostrando o que tinha (e quem cancelou e quando), mesmo depois que os pedidos voltam para "a faturar" e entram em outra. | `lab_fatura_pedido`, `api/labs/faturas/[id]` | 🆕 |
+| 15.17 | O sistema **sugere o tubo** de cada exame: primeiro o que está no **cadastro** do exame (`lab_exames.tubos`, editável no catálogo); sem cadastro, pelo **nome** (ex.: urina, fezes, swab, citrato, fluoreto, formol, lâmina; perfil = EDTA + soro, com citrato se tiver coagulograma; PCR pelo material); por último pela **categoria** (hematologia → EDTA; bioquímica/hormônios/sorologia → soro). Sugestão vinda só da categoria aparece como **"Conferir"**. Os tubos da **Labocani** vêm da coluna TUBO da tabela de preços (cor do tubo para exames de sangue), gravados no cadastro por `seed_labs_tubos_labocani.sql`; linhas sem cor e as cinco em que o material não é sangue (swab, urina, penas, raspado) ficam na regra. Perfil pede só os tubos que o nome indica: EDTA se tiver hemograma, soro se tiver bioquímica, urina se tiver EAS, fezes se tiver fezes. | `sugerirTubo`, `api/labs/exames`, `seed_labs_tubos_labocani.sql` | 🆕 |
+| 15.18 | Plano de coleta do pedido: exames do **mesmo lab** que usam tubo compartilhável (EDTA, soro, citrato, fluoreto, heparina, urina, fezes) vão no **mesmo tubo**; labs diferentes **nunca** dividem tubo; swab, formol, lâmina e parafina são um por exame. Exame com várias amostras (T0H/T1H, basal/pós, pré/pós, "N amostras/dosagens", também por extenso) ganha **um tubo por amostra** ("Amostra 1 de 3"). | `planejarTubos`, `api/labs/pedidos/[id]` | 🆕 |
+| 15.19 | **Etiquetas** em PDF para impressora térmica **10×15** (papel sem corte): faixas na largura toda, **7 por folha**, com linha tracejada e tesoura entre elas. Cada faixa mostra lab, pedido, nº do tubo, tipo de tubo, amostra, pet/tutor/data e exames. Pedido cancelado ou sem exame não gera etiqueta. | `montarEtiquetas`, `htmlEtiquetasTubo`, `api/labs/pedidos/[id]/etiquetas` | 🆕 |
+| 15.20 | A lista de pedidos mostra **para qual lab vai** cada pedido e filtra por lab. | `api/labs/pedidos` | 🆕 |
+| 15.21 | **Cobrança pelo WhatsApp** (pedido na hora, pendente, não cancelado, valor > 0): gera um **link do Mercado Pago** (PIX ou cartão) e envia pela Evolution. Destinatário: tutor → telefone do tutor; clínica/vet → telefone da clínica, sem clínica o WhatsApp do vet. Reenviar reaproveita o mesmo link. Se o WhatsApp falhar, a tela mostra link e mensagem para mandar à mão. | `podeCobrar`, `destinatarioCobranca`, `api/labs/pedidos/[id]/cobranca` | 🆕 |
+| 15.22 | Pagamento aprovado no link dá **baixa automática** pelo webhook (referência `biopet-pedidolab-<id>`), só se o pedido ainda estiver pendente, na hora, não cancelado e sem pagamento do MP — aviso repetido do MP não baixa duas vezes. Valor diferente do esperado gera notificação de **divergência**; pagamento em pedido cancelado ou já pago gera notificação para **conferir/estornar**. | `baixarPedidoLabPeloMp`, `api/pagamentos/webhook` | 🆕 |
+| 15.23 | Marcar pago à mão ou cancelar o pedido **expira o link** do MP. Pagamento feito pelo MP **não pode ser desfeito** no sistema: o estorno é pelo painel do Mercado Pago. | `expirarLinkDoPedido`, `podeDesfazerPagamento` | 🆕 |
+| 15.24 | A tela **Pagar labs** mostra quais exames entram em cada pagamento, agrupados por nome (quantidade e custo), também no modal e no histórico, com detalhe por pedido. | `resumirExames`, `api/labs/pagamentos-lab` | 🆕 |
+
+**⚠️ Pontos para validar**
+- Vários exames existem nos dois labs (T4, cortisol, SDMA…); a escolha do lab é manual no pedido.
+- "Coleta agendada" é só um status: o pedido **não** cria horário na Agenda (criar agendamento com valor duplicaria receita no dashboard). Se quiser na agenda, falta decidir como lançar um agendamento sem valor.
+- Pagamento ao lab pode cobrir **parte** de um grupo (ex.: o lab cobrou só alguns exames) e aceita valor 0; "Desfazer" apaga o registro sem guardar quem desfez.
+- O documento de cobrança ainda não tem CNPJ / chave PIX da BioPet.
+- Labocani: 167 exames com tubo da tabela oficial (rodar `seed_labs_tubos_labocani.sql` também em PRD). Hormonalle não informa tubo: segue a regra (bateu 313 de 331 com o que a Tecsa informava); conferir os marcados "Conferir" com a Andreza e corrigir no catálogo.
+- Colunas de tubo e cobrança precisam da `migration_v60.sql`; sem ela o sistema funciona com a sugestão automática e a cobrança fica indisponível.
+
+---
+
 ## Testes automatizados — situação
 
 **Já existiam:** 30 arquivos e 233 testes (`npm test`), focados em autenticação, comissões/pagamentos de comissão, revisão e travas do agente. Também há a bateria comportamental do agente com o modelo de verdade (`npm run test:agent`).

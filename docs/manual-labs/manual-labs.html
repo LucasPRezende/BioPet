@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Manual de Labs Parceiros — Sistema BioPet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 0; }
+  :root {
+    --navy: #13202e; --navy2: #1d2b3b; --ink: #1d2633; --muted: #6b7380; --line: #e7e1d6;
+    --gold: #c9a96b; --gold-ink: #9c7638; --paper: #fff; --cream: #f8f4ec; --cream2: #f3ece0;
+    --imp-bg: #efe7da; --att-bg: #fcf1dc; --att: #c39a4b; --cui-bg: #f8e4e0; --cui: #b5473a; --dic-bg: #e8eee5; --dic: #5f7f55;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #d9d6d0; }
+  body { font-family: Inter, system-ui, sans-serif; color: var(--ink); font-size: 9.6pt; line-height: 1.55; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 210mm; height: 297mm; background: var(--paper); position: relative; overflow: hidden; margin: 0 auto 10mm; page-break-after: always; }
+  @media print { html, body { background: #fff; } .page { margin: 0; } }
+
+  /* header / footer */
+  .hd { position: absolute; top: 13mm; left: 18mm; right: 18mm; display: flex; justify-content: space-between; font: 500 7pt 'IBM Plex Mono', monospace; letter-spacing: .28em; text-transform: uppercase; padding-bottom: 3.2mm; border-bottom: 1px solid var(--line); }
+  .hd b { color: var(--navy); font-weight: 600; } .hd span { color: #8d94a0; }
+  .ft { position: absolute; bottom: 10mm; left: 18mm; right: 18mm; display: flex; justify-content: space-between; font: 400 7.2pt 'IBM Plex Mono', monospace; letter-spacing: .14em; color: #8d94a0; padding-top: 3mm; border-top: 1px solid var(--line); }
+  .ft b { color: var(--navy); font-weight: 600; letter-spacing: .1em; }
+  .body { position: absolute; top: 25mm; left: 18mm; right: 18mm; bottom: 20mm; }
+
+  /* chapter title */
+  .kicker { font: 500 7.6pt 'IBM Plex Mono', monospace; letter-spacing: .3em; text-transform: uppercase; color: var(--gold-ink); margin: 4mm 0 2mm; }
+  .chap { display: flex; align-items: baseline; gap: 6mm; margin-bottom: 4mm; }
+  .chap .n { font: italic 400 44pt/1 'Instrument Serif', serif; color: var(--gold); }
+  .chap h1 { font: 400 24pt/1.1 'Instrument Serif', serif; color: var(--navy); letter-spacing: -.01em; }
+  h2 { font: 700 12.5pt/1.3 Inter, sans-serif; color: var(--navy); margin: 5mm 0 2mm; }
+  h2 .sn { font: 500 9.5pt 'IBM Plex Mono', monospace; color: var(--gold-ink); margin-right: 2mm; }
+  h3 { font: 700 10pt Inter, sans-serif; color: var(--navy); margin: 3.5mm 0 1.2mm; }
+  p { margin: 0 0 2.2mm; }
+  p.lead { font-size: 10pt; }
+  b, strong { font-weight: 700; color: var(--navy); }
+  ul.l { margin: 0 0 2.5mm 4.5mm; } ul.l li { margin: 0 0 1mm; padding-left: 1mm; }
+  ol.l { margin: 0 0 2.5mm 5mm; } ol.l li { margin: 0 0 1.2mm; padding-left: 1mm; }
+  .k { font: 500 8pt 'IBM Plex Mono', monospace; border: 1px solid #d8d2c6; border-radius: 3px; padding: .2mm 1.6mm; background: #fbf9f5; color: var(--navy); white-space: nowrap; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm; }
+  .cols.a { grid-template-columns: 1.05fr 1fr; }
+  .cols.b { grid-template-columns: .9fr 1.1fr; }
+
+  /* figure */
+  .fig { border: 1px solid var(--line); background: var(--cream); border-radius: 2px; margin: 3mm 0 4mm; }
+  .fig .im { padding: 4mm; display: flex; justify-content: center; align-items: center; }
+  .fig img { max-width: 100%; display: block; border-radius: 3px; box-shadow: 0 1px 4px rgba(20,30,45,.12); background: #fff; }
+  .fig .cap { border-top: 1px solid var(--line); padding: 2.2mm 4mm; font: 500 7pt 'IBM Plex Mono', monospace; letter-spacing: .25em; text-transform: uppercase; color: #6b6355; display: flex; gap: 6mm; background: #fff; }
+  .fig .cap b { color: var(--navy); letter-spacing: .2em; }
+
+  /* callouts */
+  .co { display: flex; gap: 3.5mm; padding: 3.2mm 4mm; border-left: 3px solid var(--navy); background: var(--imp-bg); border-radius: 0 3px 3px 0; margin: 3mm 0; font-size: 9pt; }
+  .co .ic { flex: 0 0 6.2mm; height: 6.2mm; border-radius: 50%; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font: 700 9pt Inter; margin-top: .4mm; }
+  .co .t { font: 600 7.4pt 'IBM Plex Mono', monospace; letter-spacing: .25em; text-transform: uppercase; color: var(--navy); margin-bottom: 1mm; }
+  .co p { margin: 0 0 1mm; } .co p:last-child { margin: 0; }
+  .co.att { background: var(--att-bg); border-color: var(--att); } .co.att .ic { background: var(--att); }
+  .co.cui { background: var(--cui-bg); border-color: var(--cui); } .co.cui .ic { background: var(--cui); }
+  .co.dic { background: var(--dic-bg); border-color: var(--dic); } .co.dic .ic { background: var(--dic); }
+
+  /* tables */
+  table.t { width: 100%; border-collapse: collapse; margin: 2mm 0 3.5mm; font-size: 8.8pt; }
+  table.t th { background: var(--cream2); text-align: left; font: 600 7pt 'IBM Plex Mono', monospace; letter-spacing: .2em; text-transform: uppercase; color: var(--gold-ink); padding: 2.4mm 3mm; border-bottom: 1px solid #dccfb6; }
+  table.t td { padding: 2.1mm 3mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.t td:first-child { font-weight: 600; color: var(--navy); }
+  .dot { display: inline-block; width: 3mm; height: 3mm; border-radius: 50%; vertical-align: -.4mm; margin-right: 1.8mm; border: 1px solid rgba(0,0,0,.12); }
+
+  /* flow */
+  .flow { display: flex; align-items: flex-start; margin: 4mm 0 5mm; }
+  .flow .st { flex: 1; position: relative; padding-right: 3mm; }
+  .flow .st::before { content: ''; position: absolute; top: 3.3mm; left: 7mm; right: 0; height: 1px; background: #d8ccb5; }
+  .flow .st:last-child::before { display: none; }
+  .flow .bub { width: 6.8mm; height: 6.8mm; border-radius: 50%; background: var(--navy); color: #fff; font: 600 8.5pt Inter; display: flex; align-items: center; justify-content: center; position: relative; z-index: 1; }
+  .flow .lb { font: 500 6.6pt 'IBM Plex Mono', monospace; letter-spacing: .2em; color: #8d94a0; margin-top: 3mm; text-transform: uppercase; }
+  .flow .tt { font: 700 9pt Inter; color: var(--navy); margin-top: .8mm; line-height: 1.3; }
+  .flow .ds { font-size: 8pt; color: var(--muted); margin-top: .8mm; line-height: 1.4; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 2mm; margin: 2mm 0 3mm; }
+  .chip { font: 600 7.6pt 'IBM Plex Mono', monospace; letter-spacing: .08em; padding: 1mm 2.6mm; border-radius: 20px; background: #eef1f6; color: #34507a; }
+  .chip.g { background: #e7f3ea; color: #2f7a46; } .chip.y { background: #fbf0d9; color: #8a6418; } .chip.r { background: #fbe5e3; color: #a2392e; } .chip.p { background: #ede7f7; color: #5b3d99; } .chip.n { background: #e8eaee; color: #4a5260; }
+  .arrow { color: #b9ad97; font-weight: 700; align-self: center; }
+
+  /* whatsapp bubble */
+  .wa { background: #e7ddd3; border-radius: 6px; padding: 4mm; }
+  .wa .msg { background: #dcf8c6; border-radius: 6px; padding: 2.6mm 3.2mm 1.6mm; font: 400 8.1pt/1.4 Inter, sans-serif; color: #1f2a20; box-shadow: 0 1px 1px rgba(0,0,0,.1); white-space: pre-wrap; }
+  .wa .msg a { color: #1e66b0; word-break: break-all; }
+  .wa .hr { font: 400 6.8pt Inter; color: #6b7a6c; text-align: right; margin-top: 1mm; }
+
+  /* cover */
+  .cover { background: radial-gradient(ellipse at 78% 18%, #3a4652 0%, #22303d 32%, #131f2c 75%); color: #fff; }
+  .cover .ring { position: absolute; border: 1px solid rgba(255,255,255,.07); border-radius: 50%; }
+  .cover .brand { position: absolute; top: 28mm; left: 24mm; font: 400 15pt 'Instrument Serif', serif; }
+  .cover .ed { position: absolute; top: 27mm; right: 24mm; text-align: right; font: 600 7pt 'IBM Plex Mono', monospace; letter-spacing: .3em; }
+  .cover .ed span { display: block; color: var(--gold); font-weight: 400; margin-top: 1mm; }
+  .cover .kick { position: absolute; top: 96mm; left: 24mm; right: 24mm; font: 400 7.6pt 'IBM Plex Mono', monospace; letter-spacing: .34em; color: #c9b48a; border-bottom: 1px solid rgba(255,255,255,.08); padding-bottom: 4mm; }
+  .cover h1 { position: absolute; top: 120mm; left: 23mm; font: 400 60pt/1 'Instrument Serif', serif; letter-spacing: -.01em; }
+  .cover h1 em { color: #d6bd88; font-style: italic; }
+  .cover .sub { position: absolute; top: 186mm; left: 24mm; width: 120mm; font: 400 10.5pt/1.6 Inter; color: #c5ccd5; }
+  .cover .gl { position: absolute; top: 240mm; left: 24mm; right: 24mm; height: 1px; background: linear-gradient(90deg, #d6bd88, rgba(214,189,136,0)); }
+  .cover .gl2 { position: absolute; top: 254mm; left: 24mm; right: 24mm; height: 1px; background: rgba(255,255,255,.14); }
+  .cover .meta { position: absolute; top: 260mm; left: 24mm; right: 24mm; display: flex; justify-content: space-between; }
+  .cover .meta div { font: 400 9pt Inter; color: #e6e9ee; }
+  .cover .meta small { display: block; font: 500 6.4pt 'IBM Plex Mono', monospace; letter-spacing: .3em; color: #c9b48a; margin-bottom: 1.5mm; }
+  .back .mid { position: absolute; top: 108mm; left: 0; right: 0; text-align: center; }
+  .back .mid .bp { font: 400 28pt 'Instrument Serif', serif; }
+  .back .mid .ln { width: 75mm; height: 1px; margin: 9mm auto; background: linear-gradient(90deg, #d6bd88, rgba(214,189,136,.1)); }
+  .back .mid .di { font: 500 6.6pt 'IBM Plex Mono', monospace; letter-spacing: .34em; color: #c9b48a; }
+  .back .mid .tt { font: italic 400 21pt 'Instrument Serif', serif; margin-top: 3mm; }
+  .back .mid .ed { font: 400 8.4pt Inter; color: #aeb6c1; margin-top: 2mm; }
+  .back .cf { position: absolute; bottom: 24mm; left: 0; right: 0; text-align: center; font: 400 7pt 'IBM Plex Mono', monospace; letter-spacing: .3em; color: #8592a1; }
+
+  /* toc */
+  .toc { margin-top: 2mm; }
+  .toc .r { display: grid; grid-template-columns: 14mm 1fr 10mm; padding: 2.3mm 0; border-bottom: 1px solid var(--line); }
+  .toc .r .n { font: 500 8pt 'IBM Plex Mono', monospace; color: var(--gold-ink); }
+  .toc .r .tt { font: 600 10pt Inter; color: var(--navy); }
+  .toc .r .ds { font-size: 8pt; color: var(--muted); }
+  .toc .r .pg { font: 500 8pt 'IBM Plex Mono', monospace; text-align: right; color: var(--navy); }
+  .toctitle { display: flex; align-items: center; gap: 6mm; margin: 2mm 0 5mm; }
+  .toctitle::before { content: ''; width: 9mm; height: 1px; background: var(--gold); }
+  .toctitle span { font: 400 22pt 'Instrument Serif', serif; color: var(--navy); }
+  .conv { display: flex; gap: 10mm; margin-top: 3mm; }
+  .conv div { display: flex; align-items: center; gap: 2mm; font: 600 8.4pt Inter; color: var(--navy); }
+  .conv i { width: 5.5mm; height: 5.5mm; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font: 700 8pt Inter; font-style: normal; }
+  .small { font-size: 8.2pt; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ═════════════ CAPA ═════════════ -->
+<section class="page cover">
+  <div class="ring" style="width:150mm;height:150mm;right:-38mm;top:-30mm"></div>
+  <div class="ring" style="width:96mm;height:96mm;right:-10mm;top:-3mm"></div>
+  <div class="ring" style="width:110mm;height:110mm;right:-30mm;bottom:-34mm"></div>
+  <div class="ring" style="width:70mm;height:70mm;right:-10mm;bottom:-14mm"></div>
+  <div class="brand">BioPet</div>
+  <div class="ed">EDIÇÃO 01<span>DEZEMBRO · 2026</span></div>
+  <div class="kick">PAINEL ADMINISTRATIVO · LABS PARCEIROS</div>
+  <h1>Manual de<br><em>Labs Parceiros</em></h1>
+  <div class="sub">Guia para a equipe interna operar os exames encaminhados à Labocani e à Hormonalle: do pedido e dos tubos de coleta à cobrança pelo WhatsApp, às faturas e ao pagamento dos laboratórios.</div>
+  <div class="gl"></div><div class="gl2"></div>
+  <div class="meta">
+    <div><small>DOCUMENTO</small>Manual Labs Parceiros · v1.0</div>
+    <div><small>DESTINADO A</small>Equipe BioPet · administração</div>
+    <div style="text-align:right"><small>CONFIDENCIAL</small>Não distribuir para clínicas</div>
+  </div>
+</section>
+
+<!-- ═════════════ SUMÁRIO ═════════════ -->
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>Manual de Labs Parceiros · Painel BioPet</span></div>
+  <div class="body">
+    <div class="kicker" style="margin-top:6mm">Conteúdo</div>
+    <div class="toctitle"><span>Sumário</span></div>
+    <div class="toc">
+      <div class="r"><div class="n">00</div><div><div class="tt">Boas-vindas</div><div class="ds">O que é o módulo e como um pedido anda do começo ao fim</div></div><div class="pg">03</div></div>
+      <div class="r"><div class="n">01</div><div><div class="tt">Catálogo e preços</div><div class="ds">Custo, margem, ajuste manual, regra de pagamento de cada lab</div></div><div class="pg">04</div></div>
+      <div class="r"><div class="n">02</div><div><div class="tt">Novo pedido</div><div class="ds">Quem está pedindo, paciente, exames e resumo</div></div><div class="pg">06</div></div>
+      <div class="r"><div class="n">03</div><div><div class="tt">Lista de pedidos</div><div class="ds">Filtros, laboratório de destino e totais</div></div><div class="pg">08</div></div>
+      <div class="r"><div class="n">04</div><div><div class="tt">Tubos de coleta</div><div class="ds">Como o sistema sugere o tubo e junta os exames</div></div><div class="pg">09</div></div>
+      <div class="r"><div class="n">05</div><div><div class="tt">Etiquetas 10×15</div><div class="ds">Imprimir na térmica, cortar e identificar os tubos</div></div><div class="pg">11</div></div>
+      <div class="r"><div class="n">06</div><div><div class="tt">Andamento do pedido</div><div class="ds">Coleta, envio ao lab, resultado e cancelamento</div></div><div class="pg">12</div></div>
+      <div class="r"><div class="n">07</div><div><div class="tt">Cobrança pelo WhatsApp</div><div class="ds">Link do Mercado Pago, baixa automática e pagamento no balcão</div></div><div class="pg">13</div></div>
+      <div class="r"><div class="n">08</div><div><div class="tt">Faturas de clínicas e vets</div><div class="ds">A faturar, gerar, receber e configurar quem paga por fatura</div></div><div class="pg">15</div></div>
+      <div class="r"><div class="n">09</div><div><div class="tt">Pagar laboratórios</div><div class="ds">O que a BioPet deve a cada lab e quais exames entram</div></div><div class="pg">17</div></div>
+      <div class="r"><div class="n">10</div><div><div class="tt">Financeiro dos labs</div><div class="ds">Receita, custo, lucro e posição de hoje</div></div><div class="pg">19</div></div>
+      <div class="r"><div class="n">11</div><div><div class="tt">Perguntas frequentes</div><div class="ds">Situações do dia a dia e quando acionar o TI</div></div><div class="pg">20</div></div>
+    </div>
+    <div class="kicker" style="margin-top:9mm">Convenções</div>
+    <div class="conv">
+      <div><i style="background:var(--navy)">i</i>Importante</div>
+      <div><i style="background:var(--att)">!</i>Atenção</div>
+      <div><i style="background:var(--cui)">×</i>Cuidado</div>
+      <div><i style="background:var(--dic)">✓</i>Dica</div>
+    </div>
+    <p class="small" style="margin-top:6mm">Versão <b>1.0</b> · dezembro de 2026 · complementar ao <i>Manual do Administrador</i>. Os prints foram feitos no ambiente de testes, com pedidos fictícios.</p>
+  </div>
+  <div class="ft"><span>Sumário</span><b>02 / 21</b></div>
+</section>
+
+<!-- ═════════════ 00 BOAS-VINDAS ═════════════ -->
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>00 · Boas-vindas</span></div>
+  <div class="body">
+    <div class="kicker">Capítulo 00 · Sobre este manual</div>
+    <div class="chap"><div class="n">00</div><h1>Boas-vindas aos Labs Parceiros</h1></div>
+    <div class="cols">
+      <div>
+        <p>Alguns exames a BioPet não faz na casa: ela <b>coleta a amostra e encaminha</b> a um laboratório parceiro. Hoje são dois: <b>Labocani</b> e <b>Hormonalle</b>. Os dois recolhem a amostra aqui, sem frete.</p>
+        <p>O módulo <b>Labs Parceiros</b> cuida de tudo que envolve esse encaminhamento: preço de venda, pedido, tubos, etiquetas, cobrança de quem pediu e pagamento ao laboratório.</p>
+        <h3>Onde fica</h3>
+        <p>No menu lateral, em <b>Financeiro › Labs Parceiros</b>. São cinco telas, com atalhos no topo de cada uma: <span class="k">Catálogo</span> <span class="k">Pedidos</span> <span class="k">Faturas</span> <span class="k">Pagar labs</span> <span class="k">Financeiro</span>.</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">Quem deve ler</h3>
+        <p>A equipe administrativa da BioPet que lança pedidos, coleta, cobra e paga os laboratórios. Só usuários com perfil de <b>administrador</b> veem essas telas.</p>
+        <h3>O pedido é separado da Agenda</h3>
+        <p>O pedido de lab não é um agendamento: ele tem número próprio (<b>#24</b>, <b>#25</b>…) e não aparece na Agenda nem no Dashboard de exames.</p>
+        <div class="co"><div class="ic">i</div><div><div class="t">Importante</div><p>Um mesmo pedido pode ter exames dos <b>dois laboratórios</b>. O sistema separa tudo por lab: custo, tubos, etiquetas e o pagamento a cada um.</p></div></div>
+      </div>
+    </div>
+    <div class="kicker" style="margin-top:6mm">Como um pedido anda</div>
+    <div class="flow">
+      <div class="st"><div class="bub">1</div><div class="lb">Cap. 02</div><div class="tt">Lançar o pedido</div><div class="ds">Quem pediu, paciente e exames. O preço vem pronto.</div></div>
+      <div class="st"><div class="bub">2</div><div class="lb">Cap. 04 – 05</div><div class="tt">Coletar e etiquetar</div><div class="ds">O sistema diz quais tubos usar e imprime as etiquetas.</div></div>
+      <div class="st"><div class="bub">3</div><div class="lb">Cap. 06</div><div class="tt">Enviar ao lab</div><div class="ds">Marcar coletado, enviado e, depois, resultado recebido.</div></div>
+      <div class="st"><div class="bub">4</div><div class="lb">Cap. 07 – 08</div><div class="tt">Receber</div><div class="ds">Link pelo WhatsApp, balcão ou fatura da clínica.</div></div>
+      <div class="st"><div class="bub">5</div><div class="lb">Cap. 09</div><div class="tt">Pagar o lab</div><div class="ds">Por pedido (Labocani) ou no mês (Hormonalle).</div></div>
+    </div>
+    <div class="co dic"><div class="ic">✓</div><div><div class="t">Dica</div><p>Os passos 2 a 4 não precisam ser feitos nessa ordem: dá para cobrar antes de coletar, por exemplo. O que o sistema trava são os passos que não fazem sentido, como cancelar um pedido que já foi para o lab.</p></div></div>
+  </div>
+  <div class="ft"><span>Capítulo 00 · Boas-vindas</span><b>03 / 21</b></div>
+</section>
+
+<!-- ═════════════ 01 CATÁLOGO ═════════════ -->
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>01 · Catálogo e preços</span></div>
+  <div class="body">
+    <div class="kicker">Capítulo 01 · Configurações</div>
+    <div class="chap"><div class="n">01</div><h1>Catálogo e preços</h1></div>
+    <p>O <b>Catálogo</b> tem uma aba por laboratório com todos os exames da tabela dele: o <b>custo</b> (o que o lab cobra da BioPet), o <b>preço de venda</b> e o <b>tubo de coleta</b>. No topo de cada aba fica a configuração do laboratório.</p>
+    <div class="fig"><div class="im"><img src="img/catalogo-tubos.png" style="width:160mm"></div><div class="cap"><b>Fig. 01</b><span>Catálogo · exames da Labocani com tubo</span></div></div>
+    <div class="cols">
+      <div>
+        <h2><span class="sn">1.1</span>Preço de venda</h2>
+        <p>O preço sai do custo do lab mais uma margem, que muda conforme quem pede:</p>
+        <table class="t"><tr><th>Quem pede</th><th>Margem</th><th>Exemplo (custo R$ 100)</th></tr>
+          <tr><td>Tutor direto</td><td>+50%</td><td>R$ 150,00</td></tr>
+          <tr><td>Clínica ou vet</td><td>+30%</td><td>R$ 130,00</td></tr></table>
+        <p>As margens ficam na configuração de cada lab e podem ser trocadas.</p>
+      </div>
+      <div>
+        <h2><span class="sn">1.2</span>Ajuste à mão</h2>
+        <p>Clique no preço de um exame na tabela para digitar outro valor. O valor ajustado aparece em <b style="color:var(--gold-ink)">dourado</b> e passa a valer só para aquele exame. O botão <span class="k">↺</span> volta para a margem.</p>
+        <p>Exame marcado como <b>sob consulta</b> não tem preço fechado e não entra em pedido.</p>
+        <div class="co att"><div class="ic">!</div><div><div class="t">Atenção · reajuste</div><p>Quando o lab mandar tabela nova, passe ao TI. Pedidos já feitos <b>não mudam</b>: cada pedido guarda o preço do dia em que foi lançado.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><span>Capítulo 01 · Catálogo e preços</span><b>04 / 21</b></div>
+</section>
+
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>01 · Catálogo e preços</span></div>
+  <div class="body">
+    <div class="cols b" style="margin-top:4mm">
+      <div>
+        <div class="fig" style="margin-top:0"><div class="im"><img src="img/catalogo-modal-tubo.png" style="width:72mm"></div><div class="cap"><b>Fig. 02</b><span>Editar exame · tubo</span></div></div>
+      </div>
+      <div>
+        <h2 style="margin-top:0"><span class="sn">1.3</span>Tubo de coleta do exame</h2>
+        <p>A coluna <b>Tubo</b> mostra qual tubo o exame usa. O sinal ao lado diz de onde veio a informação:</p>
+        <table class="t"><tr><th>Sinal</th><th>Significa</th></tr>
+          <tr><td><span style="color:#2f8a4a">✓</span></td><td>Confirmado no cadastro: veio da tabela do lab ou foi corrigido pela equipe.</td></tr>
+          <tr><td>sem sinal</td><td>Deduzido pelo nome do exame (ex.: “urina”, “coagulograma”, “swab”).</td></tr>
+          <tr><td><span style="color:#c28a1a">?</span></td><td>Deduzido só pela categoria. <b>Conferir.</b></td></tr></table>
+        <p>Para corrigir, clique no nome do exame e escolha um ou mais tubos em <b>Tubo de coleta</b>. Para voltar à dedução do sistema, escolha <span class="k">Automático</span>.</p>
+        <div class="co"><div class="ic">i</div><div><div class="t">Importante</div><p>Os tubos da <b>Labocani</b> já vêm da tabela oficial dela (a coluna colorida). A <b>Hormonalle</b> não informa o tubo: vale a dedução do sistema até a equipe confirmar.</p></div></div>
+      </div>
+    </div>
+    <h2><span class="sn">1.4</span>Como a BioPet paga cada lab</h2>
+    <p>Na configuração do laboratório, em <b>Como a BioPet paga o lab</b>:</p>
+    <table class="t"><tr><th>Regra</th><th>Como funciona</th><th>Hoje</th></tr>
+      <tr><td>Por pedido</td><td>Cada pedido é pago à parte, quando a amostra é enviada (ou N dias depois).</td><td>Labocani · à vista no envio</td></tr>
+      <tr><td>Mensal</td><td>Junta os envios do mês e vence no dia escolhido do mês seguinte.</td><td>Hormonalle · dia 10</td></tr></table>
+    <div class="co dic"><div class="ic">✓</div><div><div class="t">Dica</div><p>Laboratório que deixou de ser usado pode ser desmarcado em <b>Laboratório ativo</b>. Ele some do novo pedido, mas o histórico continua.</p></div></div>
+  </div>
+  <div class="ft"><span>Capítulo 01 · Catálogo e preços</span><b>05 / 21</b></div>
+</section>
+
+<!-- ═════════════ 02 NOVO PEDIDO ═════════════ -->
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>02 · Novo pedido</span></div>
+  <div class="body">
+    <div class="kicker">Capítulo 02 · Operação</div>
+    <div class="chap"><div class="n">02</div><h1>Novo pedido</h1></div>
+    <p>Em <b>Pedidos</b>, clique em <span class="k">+ Novo pedido</span>. A tela tem quatro blocos, de cima para baixo.</p>
+    <div class="cols a">
+      <div class="fig" style="margin-top:0"><div class="im"><img src="img/novo-pedido.png" style="width:86mm"></div><div class="cap"><b>Fig. 03</b><span>Novo pedido</span></div></div>
+      <div>
+        <h2 style="margin-top:0"><span class="sn">2.1</span>Quem está pedindo</h2>
+        <p>Define a tabela de preço e como o pedido vai ser cobrado:</p>
+        <table class="t"><tr><th>Opção</th><th>Preço</th><th>Cobrança</th></tr>
+          <tr><td>Tutor</td><td>Cliente (+50%)</td><td>Na hora</td></tr>
+          <tr><td>Clínica</td><td>Parceiro (+30%)</td><td>Na hora ou fatura, conforme o cadastro da clínica</td></tr>
+          <tr><td>Vet</td><td>Parceiro (+30%)</td><td>Na hora ou fatura, conforme o cadastro do vet</td></tr></table>
+        <p>Abaixo dos botões o sistema avisa o que vai acontecer, por exemplo: <i>“Cobrança: entra na fatura (vencimento sugerido dia 10)”</i>.</p>
+        <h2><span class="sn">2.2</span>Responsável e pet</h2>
+        <p>Busque o responsável por nome, telefone ou CPF e escolha o pet. O pedido usa o mesmo cadastro de responsáveis da Agenda.</p>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><span>Capítulo 02 · Novo pedido</span><b>06 / 21</b></div>
+</section>
+
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>02 · Novo pedido</span></div>
+  <div class="body">
+    <h2 style="margin-top:4mm"><span class="sn">2.3</span>Exames</h2>
+    <p>Digite parte do nome, código ou categoria. A lista mostra o laboratório, o prazo (quando o lab informa) e o preço já na tabela certa. Clique para marcar; clique de novo para desmarcar. O seletor <span class="k">Todos os laboratórios</span> filtra um lab só.</p>
+    <div class="co att"><div class="ic">!</div><div><div class="t">Atenção · exame nos dois labs</div><p>Vários exames existem nos dois laboratórios (T4, cortisol, SDMA…). O sistema <b>não escolhe</b> por você: confira na lista de qual lab é o exame antes de marcar.</p></div></div>
+    <h2><span class="sn">2.4</span>Resumo</h2>
+    <p>O resumo separa os exames por laboratório e mostra o <b>total a cobrar</b>, o <b>custo previsto</b> dos labs e o <b>lucro previsto</b>.</p>
+    <div class="fig"><div class="im"><img src="img/novo-pedido-resumo.png" style="width:150mm"></div><div class="cap"><b>Fig. 04</b><span>Resumo do pedido · dois laboratórios</span></div></div>
+    <p>Clique em <span class="k">Criar pedido</span>. O sistema confere os preços de novo e grava: a partir daí o pedido guarda o custo e o preço de cada exame daquele dia.</p>
+    <div class="co"><div class="ic">i</div><div><div class="t">Importante</div><p>Depois de criado, o pedido <b>não aceita incluir ou tirar exames</b>. Se lançou errado, cancele (enquanto não foi ao lab) e lance de novo.</p></div></div>
+  </div>
+  <div class="ft"><span>Capítulo 02 · Novo pedido</span><b>07 / 21</b></div>
+</section>
+
+<!-- ═════════════ 03 LISTA ═════════════ -->
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>03 · Lista de pedidos</span></div>
+  <div class="body">
+    <div class="kicker">Capítulo 03 · Operação</div>
+    <div class="chap"><div class="n">03</div><h1>Lista de pedidos</h1></div>
+    <p>A tela <b>Pedidos</b> lista todos os pedidos, do mais novo para o mais antigo, com os totais do que está filtrado no topo.</p>
+    <div class="fig"><div class="im"><img src="img/pedidos-lista.png" style="width:164mm"></div><div class="cap"><b>Fig. 05</b><span>Pedidos · filtros, totais e laboratório de destino</span></div></div>
+    <div class="cols">
+      <div>
+        <h2><span class="sn">3.1</span>Vai para</h2>
+        <p>A coluna <b>Vai para</b> mostra para qual laboratório (ou quais) o pedido vai. Pedido com exames dos dois labs aparece com os dois nomes.</p>
+        <h2><span class="sn">3.2</span>Filtros</h2>
+        <ul class="l">
+          <li><b>Status</b> do pedido (confirmado, coletado, enviado…)</li>
+          <li><b>Laboratório</b>: só os pedidos que têm exame daquele lab</li>
+          <li><b>Pagamento</b>: pendente, faturado ou pago</li>
+          <li><b>Período</b> e <b>busca</b> por responsável ou pet</li>
+        </ul>
+      </div>
+      <div>
+        <h2><span class="sn">3.3</span>Totais</h2>
+        <table class="t"><tr><th>Card</th><th>O que soma</th></tr>
+          <tr><td>Valor cobrado</td><td>Preço dos pedidos filtrados, sem cancelados</td></tr>
+          <tr><td>Custo dos labs</td><td>O que a BioPet paga aos labs</td></tr>
+          <tr><td>Lucro</td><td>Cobrado − custo, com a margem</td></tr>
+          <tr><td>A receber</td><td>O que ainda não foi pago</td></tr></table>
+        <p>Clique no número do pedido para abrir o detalhe.</p>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><span>Capítulo 03 · Lista de pedidos</span><b>08 / 21</b></div>
+</section>
+
+<!-- ═════════════ 04 TUBOS ═════════════ -->
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>04 · Tubos de coleta</span></div>
+  <div class="body">
+    <div class="kicker">Capítulo 04 · Coleta</div>
+    <div class="chap"><div class="n">04</div><h1>Tubos de coleta</h1></div>
+    <p>No detalhe do pedido, o card <b>Tubos de coleta (sugestão)</b> diz <b>quantos tubos coletar, de que tipo e para qual laboratório vai cada um</b>, já juntando os exames que podem dividir o mesmo tubo.</p>
+    <h2><span class="sn">4.1</span>Tipos de tubo</h2>
+    <table class="t"><tr><th>Tubo</th><th>Usado em</th><th>Divide?</th></tr>
+      <tr><td><span class="dot" style="background:#7c3aed"></span>Roxo (EDTA)</td><td>Hemograma, PCR de sangue, FIV/FeLV, ACTH</td><td>Sim</td></tr>
+      <tr><td><span class="dot" style="background:#dc2626"></span>Vermelho/amarelo (soro)</td><td>Bioquímica, hormônios, sorologias</td><td>Sim</td></tr>
+      <tr><td><span class="dot" style="background:#2563eb"></span>Azul (citrato)</td><td>Coagulograma, fibrinogênio</td><td>Sim</td></tr>
+      <tr><td><span class="dot" style="background:#9ca3af"></span>Cinza (fluoreto)</td><td>Glicose, lactato</td><td>Sim</td></tr>
+      <tr><td><span class="dot" style="background:#16a34a"></span>Verde (heparina)</td><td>Hemograma de silvestres</td><td>Sim</td></tr>
+      <tr><td><span class="dot" style="background:#ca8a04"></span>Frasco estéril (urina)</td><td>EAS, relação proteína/creatinina, urocultura</td><td>Sim</td></tr>
+      <tr><td><span class="dot" style="background:#92400e"></span>Coletor de fezes</td><td>Coproparasitológico, painel de diarreia</td><td>Sim</td></tr>
+      <tr><td><span class="dot" style="background:#0891b2"></span>Swab</td><td>Cinomose/parvovirose por swab, painéis respiratórios</td><td>Não · um por exame</td></tr>
+      <tr><td><span class="dot" style="background:#64748b"></span>Formol · Lâmina · Parafina</td><td>Histopatológico, citologia, bloco</td><td>Não · um por exame</td></tr></table>
+    <h2><span class="sn">4.2</span>Como o sistema decide</h2>
+    <ol class="l">
+      <li><b>Cadastro do exame</b>: tubo confirmado no Catálogo (tabela do lab ou correção da equipe).</li>
+      <li><b>Nome do exame</b>: palavras como urina, fezes, swab, coagulograma, glicose. Perfis pedem só o que o nome cita: hemograma → EDTA, bioquímica → soro, EAS → urina, fezes → coletor.</li>
+      <li><b>Categoria</b>: hematologia → EDTA; bioquímica, hormônios e sorologia → soro. Nesse caso aparece o selo <span class="chip y" style="padding:.3mm 1.6mm">CONFERIR</span>.</li>
+    </ol>
+  </div>
+  <div class="ft"><span>Capítulo 04 · Tubos de coleta</span><b>09 / 21</b></div>
+</section>
+
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>04 · Tubos de coleta</span></div>
+  <div class="body">
+    <div class="cols a" style="margin-top:4mm">
+      <div class="fig" style="margin-top:0"><div class="im"><img src="img/pedido-tubos.png" style="width:88mm"></div><div class="cap"><b>Fig. 06</b><span>Tubos do pedido #24</span></div></div>
+      <div>
+        <h2 style="margin-top:0"><span class="sn">4.3</span>Regras de agrupamento</h2>
+        <ul class="l">
+          <li>Exames do <b>mesmo lab</b> que usam o mesmo tubo compartilhável vão <b>no mesmo tubo</b>. Na Fig. 06, o EAS avulso entrou no frasco de urina do Perfil 17.</li>
+          <li>Labs diferentes <b>nunca</b> dividem tubo: a urina da Hormonalle vai num frasco e a da Labocani em outro.</li>
+          <li>Exame com <b>várias coletas</b> (basal e pós, T0H/T1H, “3 dosagens”) ganha <b>um tubo por coleta</b>, com o selo <span class="k">Amostra 1 de 3</span>.</li>
+          <li>Swab, formol, lâmina e parafina são sempre um por exame.</li>
+        </ul>
+        <p>O resumo no topo do card mostra a conta de cada lab, por exemplo: <i>“Labocani: 1 Roxo EDTA, 4 Soro, 1 Azul citrato, 1 Urina, 1 Fezes”</i>.</p>
+        <div class="co att"><div class="ic">!</div><div><div class="t">Atenção · Conferir</div><p>Tubo com o selo <b>Conferir</b> foi deduzido só pela categoria. Confirme com o laboratório e, se estiver errado, corrija no Catálogo (Cap. 01): a correção vale na hora, inclusive para os pedidos já abertos.</p></div></div>
+        <div class="co cui"><div class="ic">×</div><div><div class="t">Cuidado</div><p>A sugestão não substitui a orientação do laboratório para exames especiais (jejum, horário, conservação). Na dúvida, ligue para o lab.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><span>Capítulo 04 · Tubos de coleta</span><b>10 / 21</b></div>
+</section>
+
+<!-- ═════════════ 05 ETIQUETAS ═════════════ -->
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>05 · Etiquetas 10×15</span></div>
+  <div class="body">
+    <div class="kicker">Capítulo 05 · Coleta</div>
+    <div class="chap"><div class="n">05</div><h1>Etiquetas 10×15</h1></div>
+    <div class="cols b">
+      <div class="fig" style="margin-top:0"><div class="im" style="background:#fff"><img src="img/etiquetas.png" style="width:72mm;box-shadow:0 1px 6px rgba(20,30,45,.18)"></div><div class="cap"><b>Fig. 07</b><span>Folha 10×15 · pedido #23</span></div></div>
+      <div>
+        <p>No card de tubos, o botão <span class="k">Imprimir etiquetas (10x15)</span> abre um PDF no tamanho da etiqueta da impressora térmica: <b>10 cm de largura por 15 cm de altura</b>.</p>
+        <h2><span class="sn">5.1</span>O que vem em cada faixa</h2>
+        <ul class="l">
+          <li><b>Laboratório</b> de destino, em destaque</li>
+          <li>Número do pedido e do tubo (<b>1/6</b>, <b>2/6</b>…)</li>
+          <li>Tipo de tubo e, se houver, a <b>amostra</b> (Basal, Pós, 1 de 3)</li>
+          <li>Pet, espécie, responsável e data</li>
+          <li>Exames daquele tubo</li>
+        </ul>
+        <p>Cabem <b>7 faixas por folha</b>; com mais tubos, o PDF sai com mais folhas.</p>
+        <h2><span class="sn">5.2</span>Imprimir e cortar</h2>
+        <ol class="l">
+          <li>No PDF, mande imprimir na térmica com papel <b>100 × 150 mm</b> e escala <b>100%</b> (sem “ajustar à página”).</li>
+          <li>Corte com tesoura na <b>linha tracejada</b> marcada com ✂, entre uma faixa e outra.</li>
+          <li>Cole cada faixa no tubo do mesmo tipo.</li>
+        </ol>
+        <div class="co dic"><div class="ic">✓</div><div><div class="t">Dica</div><p>Imprima as etiquetas <b>antes</b> da coleta: assim você já separa a quantidade certa de tubos de cada cor.</p></div></div>
+        <div class="co"><div class="ic">i</div><div><div class="t">Importante</div><p>Pedido cancelado não gera etiqueta.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><span>Capítulo 05 · Etiquetas 10×15</span><b>11 / 21</b></div>
+</section>
+
+<!-- ═════════════ 06 ANDAMENTO ═════════════ -->
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>06 · Andamento do pedido</span></div>
+  <div class="body">
+    <div class="kicker">Capítulo 06 · Operação</div>
+    <div class="chap"><div class="n">06</div><h1>Andamento do pedido</h1></div>
+    <p>O detalhe do pedido junta tudo num lugar: exames por laboratório com custo, preço e lucro; paciente; pagamento; tubos; andamento e observações.</p>
+    <div class="fig"><div class="im"><img src="img/pedido-detalhe.png" style="width:134mm"></div><div class="cap"><b>Fig. 08</b><span>Detalhe do pedido #24</span></div></div>
+    <h2><span class="sn">6.1</span>Status</h2>
+    <div class="chips"><span class="chip n">Confirmado</span><span class="arrow">→</span><span class="chip n">Coleta agendada</span><span class="arrow">→</span><span class="chip p">Coletado</span><span class="arrow">→</span><span class="chip">Enviado ao lab</span><span class="arrow">→</span><span class="chip g">Concluído</span></div>
+    <div class="cols">
+      <div>
+        <p>O card <b>Andamento</b> mostra só os próximos passos possíveis. “Coleta agendada” é opcional: dá para ir direto de confirmado para coletado. O pedido não volta de status.</p>
+        <img src="img/pedido-andamento.png" style="width:78mm;border:1px solid var(--line);border-radius:3px">
+      </div>
+      <div>
+        <div class="co" style="margin-top:0"><div class="ic">i</div><div><div class="t">Importante · enviado ao lab</div><p>Ao marcar <b>Enviado ao lab</b>, a BioPet passa a dever o custo dos exames ao laboratório e o pedido entra em <b>Pagar labs</b> (Cap. 09).</p></div></div>
+        <div class="co cui"><div class="ic">×</div><div><div class="t">Cuidado · cancelar</div><p>Só dá para cancelar <b>antes de enviar ao lab</b> e sem dinheiro envolvido: se já foi pago, desfaça o pagamento antes; se está numa fatura, cancele a fatura antes.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><span>Capítulo 06 · Andamento do pedido</span><b>12 / 21</b></div>
+</section>
+
+<!-- ═════════════ 07 COBRANÇA ═════════════ -->
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>07 · Cobrança pelo WhatsApp</span></div>
+  <div class="body">
+    <div class="kicker">Capítulo 07 · Recebimento · Parte 1 de 2</div>
+    <div class="chap"><div class="n">07</div><h1>Cobrança pelo WhatsApp</h1></div>
+    <p>Quando o pedido é pago <b>na hora</b> (tutor, ou clínica/vet que não paga por fatura), o card <b>Pagamento</b> mostra a caixa verde <b>Cobrar pelo WhatsApp</b>. Ela manda para quem paga uma mensagem com um <b>link do Mercado Pago</b>, onde a pessoa paga por PIX ou cartão.</p>
+    <div class="cols b">
+      <div>
+        <div class="fig" style="margin-top:0"><div class="im"><img src="img/pedido-cobranca.png" style="width:50mm"></div><div class="cap"><b>Fig. 09</b><span>Card de pagamento</span></div></div>
+      </div>
+      <div>
+        <h2 style="margin-top:0"><span class="sn">7.1</span>Para quem vai</h2>
+        <table class="t"><tr><th>Pedido de</th><th>Mensagem vai para</th></tr>
+          <tr><td>Tutor</td><td>Telefone do responsável</td></tr>
+          <tr><td>Clínica</td><td>WhatsApp da clínica</td></tr>
+          <tr><td>Vet</td><td>WhatsApp do vet</td></tr></table>
+        <p>O nome e o número aparecem na caixa antes de enviar. Sem telefone válido no cadastro, o botão não aparece e o sistema diz o motivo.</p>
+        <h2><span class="sn">7.2</span>Enviar</h2>
+        <ol class="l">
+          <li>Clique em <span class="k">Enviar cobrança</span> e confirme.</li>
+          <li>A caixa passa a mostrar <i>“Enviada em…”</i>.</li>
+          <li><span class="k">Reenviar cobrança</span> manda de novo <b>o mesmo link</b>; não gera outro.</li>
+          <li><span class="k">Copiar link de pagamento</span> copia o link para colar onde quiser.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:1mm">
+      <div class="wa"><div class="msg">Olá, Lucas! Aqui é da BioPet. 🐾
+
+Segue o pagamento dos exames do(a) TesteQA (pedido #27):
+• Hemograma (com proteinas plasmaticas, fibrinogênio e pesquisa de hematozoários em esfregaço)
+• Creatinina Sérica
+• ALT (TGP)
+<b>Total: R$ 60,00</b>
+
+Para pagar por PIX ou cartão, é só acessar o link:
+<a>https://www.mercadopago.com.br/checkout/…</a>
+
+Assim que o pagamento for aprovado, a baixa é automática. Qualquer dúvida, é só responder aqui.<div class="hr">16:51 ✓✓</div></div></div>
+      <div>
+        <div class="fig" style="margin:0;border:0;background:none"></div>
+        <p class="small" style="font: 500 7pt 'IBM Plex Mono', monospace; letter-spacing:.22em; text-transform:uppercase; color:#6b6355; margin-bottom:2mm">Fig. 10 · Mensagem que o cliente recebe</p>
+        <div class="co att" style="margin-top:0"><div class="ic">!</div><div><div class="t">Atenção · se o WhatsApp falhar</div><p>O sistema mostra o link e o texto pronto numa caixa, para copiar e mandar à mão pelo WhatsApp da clínica. O link vale do mesmo jeito.</p></div></div>
+        <div class="co dic"><div class="ic">✓</div><div><div class="t">Dica</div><p>A mensagem sai pelo WhatsApp da BioPet, o mesmo da assistente virtual. Se o cliente responder, acompanhe a conversa por lá.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><span>Capítulo 07 · Cobrança pelo WhatsApp</span><b>13 / 21</b></div>
+</section>
+
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>07 · Cobrança pelo WhatsApp</span></div>
+  <div class="body">
+    <div class="kicker">Capítulo 07 · Recebimento · Parte 2 de 2</div>
+    <h2 style="margin-top:2mm"><span class="sn">7.3</span>Baixa automática</h2>
+    <p>Quando o Mercado Pago aprova o pagamento, o sistema <b>marca o pedido como pago sozinho</b>, com a forma usada (PIX, crédito ou débito), e manda ao cliente: <i>“✅ Pagamento confirmado! Recebemos R$ … referente ao pedido #…”</i>. A equipe recebe uma notificação no painel.</p>
+    <table class="t"><tr><th>Situação</th><th>O que o sistema faz</th></tr>
+      <tr><td>Pagou o valor certo</td><td>Dá baixa e avisa “Pedido de lab #… pago pelo Mercado Pago”.</td></tr>
+      <tr><td>Pagou valor diferente</td><td>Dá baixa e avisa com <b>ATENÇÃO</b>: pago X, esperado Y. Conferir.</td></tr>
+      <tr><td>Pagou um pedido cancelado ou já pago</td><td><b>Não</b> dá baixa e avisa para conferir e estornar no Mercado Pago.</td></tr>
+      <tr><td>Mercado Pago avisou duas vezes</td><td>Ignora o segundo aviso: o pedido não é baixado duas vezes.</td></tr></table>
+    <h2><span class="sn">7.4</span>Pagou no balcão</h2>
+    <p>Se a pessoa pagou de outro jeito, escolha a forma em <b>Ou, se pagou no balcão</b> e clique em <span class="k">Marcar pago</span>. Isso <b>desativa o link</b> enviado: se a pessoa tentar pagar por ele depois, não consegue.</p>
+    <div class="cols">
+      <div>
+        <h2><span class="sn">7.5</span>Desfazer pagamento</h2>
+        <p>Pagamento marcado à mão pode ser desfeito no próprio pedido (botão <span class="k">Desfazer</span>), por exemplo se foi marcado no pedido errado.</p>
+        <div class="co cui"><div class="ic">×</div><div><div class="t">Cuidado · pago pelo link</div><p>Pagamento que entrou <b>pelo Mercado Pago</b> não pode ser desfeito no sistema. Devolução é feita no <b>painel do Mercado Pago</b>.</p></div></div>
+      </div>
+      <div>
+        <h2><span class="sn">7.6</span>Cancelou o pedido</h2>
+        <p>Ao cancelar um pedido com cobrança enviada, o link é <b>desativado na hora</b>. Se mesmo assim chegar um pagamento, o sistema não dá baixa e avisa a equipe para estornar.</p>
+        <div class="co"><div class="ic">i</div><div><div class="t">Importante · fatura</div><p>Pedido de clínica ou vet que paga por <b>fatura</b> não tem cobrança pelo WhatsApp nem “Marcar pago”: ele é quitado pela fatura (Cap. 08).</p></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><span>Capítulo 07 · Cobrança pelo WhatsApp</span><b>14 / 21</b></div>
+</section>
+
+<!-- ═════════════ 08 FATURAS ═════════════ -->
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>08 · Faturas</span></div>
+  <div class="body">
+    <div class="kicker">Capítulo 08 · Recebimento</div>
+    <div class="chap"><div class="n">08</div><h1>Faturas de clínicas e vets</h1></div>
+    <p>Clínica ou vet que paga por <b>fatura</b> não paga pedido a pedido: os pedidos se acumulam e a equipe gera uma fatura com tudo, com vencimento.</p>
+    <div class="fig"><div class="im"><img src="img/faturas.png" style="width:160mm"></div><div class="cap"><b>Fig. 11</b><span>Faturas · a faturar e faturas abertas</span></div></div>
+    <div class="cols">
+      <div>
+        <h2><span class="sn">8.1</span>Gerar a fatura</h2>
+        <ol class="l">
+          <li>Em <b>A faturar</b>, cada linha é um pagador com os pedidos ainda fora de fatura.</li>
+          <li>O vencimento vem preenchido com o dia configurado do pagador; troque se precisar.</li>
+          <li>Clique em <span class="k">Gerar fatura</span>. Os pedidos ficam com pagamento <b>faturado</b>.</li>
+        </ol>
+      </div>
+      <div>
+        <h2><span class="sn">8.2</span>Receber ou cancelar</h2>
+        <p>Abra a fatura (<span class="k">Abrir →</span>) para ver os pedidos, imprimir o documento de cobrança e:</p>
+        <ul class="l">
+          <li><b>Marcar paga</b>: todos os pedidos dela ficam pagos.</li>
+          <li><b>Cancelar</b>: os pedidos voltam para “a faturar”. A fatura cancelada continua mostrando o que tinha.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><span>Capítulo 08 · Faturas</span><b>15 / 21</b></div>
+</section>
+
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>08 · Faturas</span></div>
+  <div class="body">
+    <h2 style="margin-top:4mm"><span class="sn">8.3</span>Quem paga por fatura</h2>
+    <p>No fim da tela de faturas, em <b>Como cada parceiro paga</b>, escolha para cada clínica e cada vet: <b>Na hora</b> ou <b>Fatura</b>, e o dia do vencimento (1 a 28; vazio = 7 dias depois de gerar). Clique em <span class="k">Salvar</span> na linha.</p>
+    <div class="fig"><div class="im"><img src="img/faturas-parceiros.png" style="width:160mm"></div><div class="cap"><b>Fig. 12</b><span>Como cada parceiro paga</span></div></div>
+    <div class="co att"><div class="ic">!</div><div><div class="t">Atenção · vale para os próximos</div><p>A forma de cobrança é gravada no pedido quando ele é criado. Mudar o cadastro <b>não muda pedidos já lançados</b>.</p></div></div>
+    <div class="co"><div class="ic">i</div><div><div class="t">Importante · vet de clínica</div><p>Quem paga depende de como o pedido foi lançado: como <b>Clínica</b>, a cobrança vai para a clínica; como <b>Vet</b>, vai para o próprio vet, mesmo que ele atenda numa clínica parceira.</p></div></div>
+    <div class="co dic"><div class="ic">✓</div><div><div class="t">Dica</div><p>Marque <b>Só quem paga por fatura</b> para ver rápido quem está nesse regime.</p></div></div>
+  </div>
+  <div class="ft"><span>Capítulo 08 · Faturas</span><b>16 / 21</b></div>
+</section>
+
+<!-- ═════════════ 09 PAGAR LABS ═════════════ -->
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>09 · Pagar laboratórios</span></div>
+  <div class="body">
+    <div class="kicker">Capítulo 09 · Financeiro</div>
+    <div class="chap"><div class="n">09</div><h1>Pagar laboratórios</h1></div>
+    <p>A tela <b>Pagar labs</b> mostra o que a BioPet deve a cada laboratório pelos exames <b>já enviados</b>, agrupado conforme a regra do lab (Cap. 01): por mês na Hormonalle, por pedido na Labocani.</p>
+    <div class="fig"><div class="im"><img src="img/pagar-labs.png" style="width:156mm"></div><div class="cap"><b>Fig. 13</b><span>Pagar labs · grupos com os exames</span></div></div>
+    <div class="cols">
+      <div>
+        <h2><span class="sn">9.1</span>Quais exames entram</h2>
+        <p>Cada grupo lista os <b>exames feitos no laboratório</b>, somados por nome: quantidade e custo. Use essa lista para conferir com a fatura que o lab manda. Em <b>Ver por pedido</b> aparecem os pedidos, com link para cada um.</p>
+      </div>
+      <div>
+        <h2><span class="sn">9.2</span>Vencimento</h2>
+        <p>Grupo vencido aparece em <b>Vencido</b>, no topo. Pedido da Labocani vence no próprio dia do envio; o mês da Hormonalle vence no dia 10 do mês seguinte.</p>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><span>Capítulo 09 · Pagar laboratórios</span><b>17 / 21</b></div>
+</section>
+
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>09 · Pagar laboratórios</span></div>
+  <div class="body">
+    <div class="cols b" style="margin-top:4mm">
+      <div class="fig" style="margin-top:0"><div class="im"><img src="img/pagar-modal.png" style="width:72mm"></div><div class="cap"><b>Fig. 14</b><span>Registrar pagamento</span></div></div>
+      <div>
+        <h2 style="margin-top:0"><span class="sn">9.3</span>Registrar o pagamento</h2>
+        <ol class="l">
+          <li>Clique em <span class="k">Registrar pagamento</span> no grupo.</li>
+          <li>Confira a lista <b>Exames feitos no lab</b> com a fatura do laboratório.</li>
+          <li>Em <b>Valor pago</b>, digite o que foi pago <b>de fato</b>. Vem preenchido com o previsto.</li>
+          <li>Informe a data, a forma e, se quiser, uma observação (ex.: número da NF).</li>
+          <li>Clique em <span class="k">Registrar pagamento</span>.</li>
+        </ol>
+        <p>Se o valor for diferente do previsto, o sistema mostra a diferença antes de salvar e guarda as duas coisas.</p>
+        <div class="co att"><div class="ic">!</div><div><div class="t">Atenção · a fatura do lab manda</div><p>O previsto é o custo do catálogo. Se o lab cobrou diferente (reajuste, exame a mais), registre o valor real e avise o TI para atualizar o catálogo.</p></div></div>
+      </div>
+    </div>
+    <h2><span class="sn">9.4</span>Histórico</h2>
+    <p>Abaixo dos grupos fica o <b>Histórico de pagamentos</b>, com filtro por lab: data, referência (mês ou pedido), previsto, pago, diferença e quem registrou. <span class="k">Ver exames</span> abre a lista do que foi pago. <span class="k">Desfazer</span> apaga o registro e o grupo volta para “a pagar”.</p>
+    <div class="co cui"><div class="ic">×</div><div><div class="t">Cuidado</div><p>Um exame não pode ser pago duas vezes: depois de registrado, ele sai de “a pagar”. Use <b>Desfazer</b> só para corrigir um registro errado.</p></div></div>
+  </div>
+  <div class="ft"><span>Capítulo 09 · Pagar laboratórios</span><b>18 / 21</b></div>
+</section>
+
+<!-- ═════════════ 10 FINANCEIRO ═════════════ -->
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>10 · Financeiro dos labs</span></div>
+  <div class="body">
+    <div class="kicker">Capítulo 10 · Financeiro</div>
+    <div class="chap"><div class="n">10</div><h1>Financeiro dos labs</h1></div>
+    <p>A tela <b>Financeiro</b> resume o resultado do período (mês atual, mês passado ou personalizado) pela data em que o pedido foi criado. <b>Pedidos cancelados não contam.</b></p>
+    <div class="cols a">
+      <div class="fig" style="margin-top:0"><div class="im"><img src="img/financeiro.png" style="width:92mm"></div><div class="cap"><b>Fig. 15</b><span>Financeiro dos labs</span></div></div>
+      <div>
+        <table class="t" style="margin-top:0"><tr><th>Bloco</th><th>O que mostra</th></tr>
+          <tr><td>Receita</td><td>Cobrado no período, separando recebido e a receber</td></tr>
+          <tr><td>Custo labs</td><td>O que os labs cobram por esses exames</td></tr>
+          <tr><td>Lucro · Margem</td><td>Receita − custo, e quanto isso é da receita</td></tr>
+          <tr><td>Posição hoje</td><td>A receber na hora, faturas em aberto, a faturar e a pagar aos labs. Não depende do período.</td></tr>
+          <tr><td>Por laboratório</td><td>Exames, receita, custo, lucro e margem de cada lab</td></tr>
+          <tr><td>Por quem pediu</td><td>O mesmo, separado por tutor, clínica e vet</td></tr></table>
+        <div class="co dic"><div class="ic">✓</div><div><div class="t">Dica</div><p>Os cards de <b>Posição hoje</b> têm atalho para a tela onde se resolve cada pendência.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><span>Capítulo 10 · Financeiro dos labs</span><b>19 / 21</b></div>
+</section>
+
+<!-- ═════════════ 11 FAQ ═════════════ -->
+<section class="page">
+  <div class="hd"><b>BIOPET · ADMIN</b><span>11 · Perguntas frequentes</span></div>
+  <div class="body">
+    <div class="kicker">Capítulo 11 · Suporte</div>
+    <div class="chap"><div class="n">11</div><h1>Perguntas frequentes</h1></div>
+    <div class="cols">
+      <div>
+        <h3>Lancei um exame errado. E agora?</h3>
+        <p>O pedido não aceita trocar exames. Se ainda não foi ao lab, cancele e lance de novo. Se já foi pago, desfaça o pagamento antes de cancelar.</p>
+        <h3>O cliente diz que não recebeu a cobrança.</h3>
+        <p>Confira o número no card de pagamento. Use <b>Reenviar cobrança</b> ou <b>Copiar link</b> e mande por outro canal: é o mesmo link.</p>
+        <h3>O cliente pagou pelo link, mas o pedido continua pendente.</h3>
+        <p>A baixa costuma levar segundos. Se passar de alguns minutos, confira no Mercado Pago se o pagamento foi aprovado e acione o TI com o número do pedido. <b>Não marque pago à mão</b> antes de confirmar, para não desativar o link à toa.</p>
+        <h3>O sistema sugeriu um tubo que o lab não usa.</h3>
+        <p>Corrija o tubo do exame no Catálogo (Cap. 01). Vale na hora para todos os pedidos.</p>
+      </div>
+      <div>
+        <h3>Chegou aviso de pagamento em pedido cancelado.</h3>
+        <p>A pessoa pagou por um link antigo. O sistema não deu baixa. Faça a devolução pelo painel do Mercado Pago.</p>
+        <h3>O lab cobrou diferente do previsto.</h3>
+        <p>Registre em Pagar labs o valor que foi pago de fato (Cap. 09) e avise o TI para reajustar o catálogo.</p>
+        <h3>Clínica passou a pagar por fatura.</h3>
+        <p>Mude em Faturas › Como cada parceiro paga. Só os pedidos novos entram em fatura.</p>
+        <div class="co" style="margin-top:5mm"><div class="ic">i</div><div><div class="t">Quando acionar o TI</div><p>Tabela nova de laboratório, laboratório novo, erro ao gerar etiqueta ou link, pagamento aprovado sem baixa, ou qualquer valor que não bate. Mande o <b>número do pedido</b> e um print da tela.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="ft"><span>Capítulo 11 · Perguntas frequentes</span><b>20 / 21</b></div>
+</section>
+
+<!-- ═════════════ CONTRACAPA ═════════════ -->
+<section class="page cover back">
+  <div class="ring" style="width:110mm;height:110mm;left:6mm;top:12mm"></div>
+  <div class="ring" style="width:80mm;height:80mm;left:21mm;top:27mm"></div>
+  <div class="ring" style="width:46mm;height:46mm;left:38mm;top:44mm"></div>
+  <div class="mid">
+    <div class="bp">BioPet</div>
+    <div class="ln"></div>
+    <div class="di">DOCUMENTO INTERNO</div>
+    <div class="tt">Manual de Labs Parceiros</div>
+    <div class="ed">Edição 01 · dezembro de 2026 · v1.0</div>
+  </div>
+  <div class="cf">CONFIDENCIAL · USO INTERNO BIOPET · NÃO DISTRIBUIR</div>
+</section>
+
+</body>
+</html>
