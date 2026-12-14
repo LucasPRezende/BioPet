@@ -1192,10 +1192,18 @@ function DetalhesAgendamentoModal({ ag, onClose, onEditar, onUpdated, laudosPerm
                 {statusPag === 'a_receber' && status !== 'cancelado' && status !== 'faltou' && (
                   <div className="flex items-center justify-between gap-2.5 flex-wrap">
                     <span className="text-sm text-amber-900">Pagamento ainda não recebido</span>
-                    <button onClick={handleConfirmarPagamento} disabled={confirmingPag}
-                      className="bg-[#19202d] hover:bg-[#232d3f] text-white text-xs font-bold px-3 py-1.5 rounded-lg transition disabled:opacity-50">
-                      {confirmingPag ? '...' : ag.pagamento_responsavel === 'clinica' ? '💰 Clínica pagou' : '💰 Marcar pago'}
-                    </button>
+                    {/* Repasse da clínica é registrado no Financeiro da clínica, com comprovante */}
+                    {ag.pagamento_responsavel === 'clinica' ? (
+                      <Link href={ag.clinica_id ? `/admin/financeiro-clinicas/${ag.clinica_id}` : '/admin/financeiro-clinicas'}
+                        className="bg-[#19202d] hover:bg-[#232d3f] text-white text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                        💼 Registrar no Financeiro da clínica
+                      </Link>
+                    ) : (
+                      <button onClick={handleConfirmarPagamento} disabled={confirmingPag}
+                        className="bg-[#19202d] hover:bg-[#232d3f] text-white text-xs font-bold px-3 py-1.5 rounded-lg transition disabled:opacity-50">
+                        {confirmingPag ? '...' : '💰 Marcar pago'}
+                      </button>
+                    )}
                   </div>
                 )}
                 {statusPag === 'estorno_pendente' && (

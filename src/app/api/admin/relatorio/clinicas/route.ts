@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
-import { comissaoClinicaDevida } from '@/lib/comissao-exame'
+import { comissaoClinicaDevida, itensComissaoClinica } from '@/lib/comissao-exame'
 
 export async function GET(request: NextRequest) {
   const cookie = request.cookies.get(SESSION_COOKIE_NAME)?.value
@@ -87,33 +87,15 @@ export async function GET(request: NextRequest) {
     type SubBio   = { comissao: number; bioquimica_exames: { nome: string } | { nome: string }[] | null }
     type SubPcr   = { comissao: number; exames_pcr: { nome: string } | { nome: string }[] | null }
     const nomeSub = (rel: { nome: string } | { nome: string }[] | null) => (Array.isArray(rel) ? rel[0] : rel)?.nome
-    const testesComComissao = (isComissaoClinica || comissaoAguardando)
-      ? (Array.isArray(ag.agendamento_testes_rapidos) ? ag.agendamento_testes_rapidos as SubTeste[] : []).filter(t => Number(t.comissao ?? 0) > 0)
-      : []
-    const pcrComComissao = (isComissaoClinica || comissaoAguardando)
-      ? (Array.isArray(ag.agendamento_pcr) ? ag.agendamento_pcr as SubPcr[] : []).filter(p => Number(p.comissao ?? 0) > 0)
-      : []
-    const bioComComissao = (isComissaoClinica || comissaoAguardando)
-      ? (Array.isArray(ag.agendamento_bioquimica) ? ag.agendamento_bioquimica as SubBio[] : []).filter(b => Number(b.comissao ?? 0) > 0)
-      : []
-    // Demais exames (ex.: Hemograma): comissão gravada na linha do agendamento.
-    type LinhaExame = { tipo_exame: string; comissao_clinica: number | null }
-    const examesComComissao = (isComissaoClinica || comissaoAguardando)
-      ? (Array.isArray(ag.agendamento_exames) ? ag.agendamento_exames as LinhaExame[] : []).filter(e => Number(e.comissao_clinica ?? 0) > 0)
-      : []
-    const comissaoValor = testesComComissao.reduce((s, t) => s + Number(t.comissao ?? 0), 0)
-      + bioComComissao.reduce((s, b) => s + Number(b.comissao ?? 0), 0)
-      + pcrComComissao.reduce((s, p) => s + Number(p.comissao ?? 0), 0)
-      + examesComComissao.reduce((s, e) => s + Number(e.comissao_clinica ?? 0), 0)
-    // Nome do(s) sub-exame(s) que realmente geram a comissão — não o tipo_exame
-    // do agendamento inteiro, que pode incluir outros exames sem comissão
-    // (ex.: Raio-X + Teste Rápido no mesmo agendamento).
-    const comissaoExameNome = [
-      ...testesComComissao.map(t => nomeSub(t.testes_rapidos)).filter(Boolean),
-      ...bioComComissao.map(b => nomeSub(b.bioquimica_exames)).filter(Boolean),
-      ...pcrComComissao.map(p => `PCR ${nomeSub(p.exames_pcr) ?? ''}`.trim()),
-      ...examesComComissao.map(e => e.tipo_exame),
-    ].join(', ') || ag.tipo_exame
+    // Valor e nome do(s) sub-exame(s) que realmente geram a comissão — não o
+    // tipo_exame do agendamento inteiro, que pode incluir outros exames sem
+    // comissão (ex.: Raio-X + Teste Rápido no mesmo agendamento). Mesma conta
+    // usada no Financeiro das clínicas (itensComissaoClinica).
+    const itensComissao = (isComissaoClinica || comissaoAguardando)
+      ? itensComissaoClinica(ag)
+      : { valor: 0, nomes: [] as string[] }
+    const comissaoValor = itensComissao.valor
+    const comissaoExameNome = itensComissao.nomes.join(', ') || ag.tipo_exame
 
     // Detalhe do exame pra exibição (tabela de repasse): troca "Teste Rápido"/
     // "Bioquímica" pelo(s) sub-exame(s) específico(s) feito(s), independente de

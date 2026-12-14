@@ -1,0 +1,66 @@
+# Financeiro das clínicas
+
+Controle do dinheiro entre a BioPet e cada clínica parceira: repasse dos exames, comissões,
+aluguel do espaço (quando houver contrato) e os comprovantes de cada pagamento.
+Regras numeradas na Etapa 16 de [`REGRAS_DE_NEGOCIO.md`](../REGRAS_DE_NEGOCIO.md).
+
+## Por que existe
+
+Até a v61, repasse e comissão eram uma marcação por exame ("repassado sim/não"), sem valor pago,
+data, forma ou comprovante, e o aluguel não existia no sistema. Para saber quanto a BioPet devia a
+uma clínica era preciso cruzar exames, WhatsApp e extrato do banco.
+
+## Modelo
+
+Três **contas** por clínica, separadas, que **nunca se compensam** (decisão da clínica):
+
+| Conta | Sentido | Cobranças (o que é devido) |
+|---|---|---|
+| `repasse` | clínica → BioPet | exames em que a clínica cobrou do tutor (`pagamento_responsavel = 'clinica'`, `a_receber`/`pago_clinica`, valor > 0, data do exame ≤ hoje) |
+| `comissao` | BioPet → clínica | comissão de clínica quando a BioPet recebeu direto (`comissaoClinicaDevida`, valor de `valorComissaoClinicaAgendamento`) |
+| `aluguel` | BioPet → clínica | um mês por competência, do início do contrato até o mês atual (`clinica_aluguel`) |
+
+- **Lançamentos** (`clinica_lancamentos`): `pagamento` (PIX ou dinheiro, sempre com comprovante),
+  `pagamento_anterior` e `saldo_inicial` (carga do que aconteceu antes do sistema; observação obrigatória).
+- **Dinheiro** nasce `aguardando_assinatura` e fica fora do saldo; o sistema gera o recibo para
+  imprimir (`generate-recibo-dinheiro-pdf.ts`) e, quando a foto do recibo assinado é anexada, vira `confirmado`.
+- **Fila**: pagamentos abatem as cobranças mais antigas primeiro (`alocarPagamentos`); saldo inicial
+  vem antes de tudo no mesmo dia; excesso vira crédito.
+- **Baixa dos exames** (`sincronizarBaixas`): roda depois de todo lançamento/cancelamento em repasse ou
+  comissão. Exame quitado ganha `repasse_confirmado`/`comissao_clinica_confirmada` + `*_via_extrato = true`.
+  Cancelar desfaz só o que tem `*_via_extrato = true`. Exame confirmado antes da v61 (via_extrato falso)
+  já foi acertado e fica fora das contas.
+- **Duplicidade**: índice único parcial em `comprovante_sha256` e `pix_id_transacao` (ignora cancelados).
+- **Leitura por IA** (`leitura-comprovante.ts`, Gemini, modelo `COMPROVANTE_GEMINI_MODELO`, padrão
+  `gemini-2.5-flash`): sugere valor, data, ID e partes; `avaliar-leitura.ts` gera avisos. Nunca bloqueia.
+- **Fechamento mensal**: PDF por clínica e mês (`generate-fechamento-clinica-pdf.ts`); a versão assinada
+  fica em `clinica_fechamentos` (um por mês).
+
+## Onde está
+
+- Regras puras: `src/lib/financeiro-clinicas/regras.ts`, `avaliar-leitura.ts`, `alertas.ts`, `csv.ts`.
+- Servidor: `dados.ts` (carrega e monta contas/extrato/resumo, `sincronizarBaixas`),
+  `arquivos.ts` (disco), `leitura-comprovante.ts` (Gemini).
+- Rotas admin: `src/app/api/admin/financeiro-clinicas/*` (`resumo`, `clinica/[id]`, `clinica/[id]/aluguel`,
+  `clinica/[id]/fechamento`, `lancamentos`, `lancamentos/[id]/{cancelar,recibo,recibo-assinado,comprovante}`,
+  `comprovantes`, `comprovantes/ler`, `fechamentos/[id]/arquivo`, `exportar`).
+- Portal da clínica (só leitura): `src/app/clinica/financeiro`, `src/app/api/clinica/financeiro/*`.
+- Telas admin: `src/app/admin/financeiro-clinicas` (lista) e `[id]` (abas Repasse, Comissões, Aluguéis,
+  Comprovantes, Fechamentos). Menu FINANCEIRO, só admin.
+- Alertas do Dashboard: campo `financeiro_clinicas` de `api/admin/dashboard/alertas`.
+- Rotas antigas desligadas: `api/admin/clinicas/[id]/repasse` e `/comissao` → 410;
+  `confirmar-pagamento` de exame pago pela clínica → 409.
+
+## Arquivos em disco
+
+Comprovantes, recibos assinados e fechamentos assinados ficam em `COMPROVANTES_STORAGE_DIR` (padrão
+`<app>/storage/comprovantes`), com nome `uuid.ext`. Na VPS, configure como os laudos
+(`docs/BACKUP_E_RECUPERACAO.md`): `COMPROVANTES_STORAGE_DIR=/var/lib/biopet/comprovantes` no `.env.local`
+de PRD e DEV (pasta própria de cada ambiente), dono `biopet`, `chmod 750`, e **inclua a pasta no backup
+off-site** junto com `/var/lib/biopet/laudos`. Sem isso o comprovante é a única prova do pagamento e
+não tem cópia.
+
+## Fora por enquanto
+
+- Exames parceiros (labs) no quadro da clínica: aguardam as melhorias de Labs Parceiros.
+- Envio de comprovante pelo Telegram: o bot atual só atende o chat do desenvolvedor e só texto.

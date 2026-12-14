@@ -11,6 +11,7 @@ const NAV = [
   { icon: '➕', label: 'Novo agend.',     href: '/clinica/novo-agendamento'   },
   { icon: '📋', label: 'Laudos',          href: '/clinica/laudos'             },
   { icon: '🩺', label: 'Veterinários',    href: '/clinica/veterinarios'       },
+  { icon: '💰', label: 'Financeiro',      href: '/clinica/financeiro'         },
   { icon: '👤', label: 'Perfil',          href: '/clinica/perfil'             },
 ]
 

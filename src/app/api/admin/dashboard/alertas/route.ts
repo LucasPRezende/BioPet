@@ -2,6 +2,47 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import { resumoEstoque, precisaRepor, DIAS_ALERTA_VALIDADE } from '@/lib/estoque'
+import {
+  carregarAgendamentosComissao, carregarAgendamentosRepasse, carregarContratos, carregarLancamentos,
+  cobrancasComissao, cobrancasRepasse, hojeBrasilia,
+} from '@/lib/financeiro-clinicas/dados'
+import {
+  alertasFinanceiroClinicas, ALERTAS_FINANCEIRO_VAZIO, mesAnterior, type AlertasFinanceiroClinicas,
+} from '@/lib/financeiro-clinicas/alertas'
+
+// Alertas do financeiro das clínicas (recibo de dinheiro sem assinatura,
+// aluguel vencido/vencendo, fechamento do mês anterior não assinado).
+async function carregarAlertasFinanceiro(): Promise<AlertasFinanceiroClinicas> {
+  const hoje = hojeBrasilia()
+  const [clinicasRes, agsRepasse, agsComissao, lancamentos, contratos, fechRes] = await Promise.all([
+    supabase.from('clinicas').select('id, nome'),
+    carregarAgendamentosRepasse(),
+    carregarAgendamentosComissao(),
+    carregarLancamentos(),
+    carregarContratos(),
+    // Só o fechamento da competência cobrada (mês anterior), não a tabela toda
+    supabase.from('clinica_fechamentos').select('clinica_id, competencia, removido_em')
+      .eq('competencia', `${mesAnterior(hoje.slice(0, 7))}-01`).is('removido_em', null),
+  ])
+  if (clinicasRes.error) throw new Error(clinicasRes.error.message)
+  if (fechRes.error) throw new Error(fechRes.error.message)
+
+  const idsRepasse  = Array.from(new Set(agsRepasse.map(a => a.clinica_id).filter((i): i is number => typeof i === 'number')))
+  const idsComissao = Array.from(new Set(agsComissao.map(a => a.comissao_clinica_id).filter((i): i is number => typeof i === 'number')))
+  const cobrancas = [
+    ...idsRepasse.flatMap(id => cobrancasRepasse(agsRepasse, id, hoje).map(c => ({ clinica_id: id, data: c.data }))),
+    ...idsComissao.flatMap(id => cobrancasComissao(agsComissao, id, hoje).map(c => ({ clinica_id: id, data: c.data }))),
+  ]
+
+  return alertasFinanceiroClinicas({
+    hoje,
+    clinicas:    (clinicasRes.data ?? []) as { id: number; nome: string }[],
+    lancamentos,
+    contratos,
+    cobrancas,
+    fechamentos: (fechRes.data ?? []) as { clinica_id: number; competencia: string; removido_em: string | null }[],
+  })
+}
 
 function subtract2BusinessDays(from: Date, feriadoSet: Set<string>): Date {
   const d = new Date(from)
@@ -110,7 +151,16 @@ export async function GET(request: NextRequest) {
     console.error('[dashboard/alertas] estoque:', err)
   }
 
+  // 5) Financeiro das clínicas. Falha aqui não derruba os outros alertas.
+  let financeiroClinicas: AlertasFinanceiroClinicas = ALERTAS_FINANCEIRO_VAZIO
+  try {
+    financeiroClinicas = await carregarAlertasFinanceiro()
+  } catch (err) {
+    console.error('[dashboard/alertas] financeiro das clínicas:', err)
+  }
+
   return NextResponse.json({
+    financeiro_clinicas:       financeiroClinicas,
     estoque_baixo:             estoqueBaixo,
     estoque_validade:          validadeProxima,
     laudos_sem_agendamento:    laudosSemAg ?? 0,

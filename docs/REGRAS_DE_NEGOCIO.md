@@ -142,8 +142,8 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 9.3 | Usuário com `recebe_comissao = false` não acumula comissão de laudo. | `carregarPosicoes` | ⬜ |
 | 9.4 | Pagamento de comissão: valor > 0 e ≤ R$ 100.000 (`parseMoeda` aceita vírgula ou ponto decimal sem multiplicar por 100×), data não futura. Se passar do devido, exige confirmar que é **adiantamento**. Vet com usuário vinculado não recebe pagamento separado. | `pagamentos-comissao`, `moeda.ts` | ✅ |
 | 9.5 | Estorno de pagamento de comissão exige motivo e só uma vez. | `estornar` | ✅ |
-| 9.6 | Comissão da clínica: só abate o repasse quando a clínica recebe do tutor; quando a BioPet recebe direto, a comissão fica devida à clínica (`comissao_clinica_id`) e o admin confirma o pagamento. | `precificarExames`, `admin/clinicas/[id]/comissao` | 🆕 (abatimento) |
-| 9.7 | Repasse da clínica confirmado pelo admin → `pago_clinica`. | `admin/clinicas/[id]/repasse` | ⬜ |
+| 9.6 | Comissão da clínica: só abate o repasse quando a clínica recebe do tutor; quando a BioPet recebe direto, a comissão fica devida à clínica (`comissao_clinica_id`) e é paga pela conta **Comissões** do financeiro da clínica (ver 16.x). | `precificarExames`, `financeiro-clinicas` | 🆕 (abatimento) |
+| 9.7 | Repasse da clínica quitado por pagamento no financeiro da clínica → `pago_clinica` (ver 16.6). A confirmação exame por exame foi desligada. | `sincronizarBaixas` | 🆕 |
 | 9.8 | Regras de comissão de clínica só valem **após pago**. | memória | ⬜ |
 
 ## Etapa 10 — Estoque de consumíveis
@@ -224,3 +224,29 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 **Criados agora** (marcados 🆕 acima): preço, feriados e horário especial, horas úteis, faixa etária, estoque (precisa repor), cálculo de preço no backend (`precificarExames`), total do agendamento, conflito de horário, reconciliação do link de pagamento, laudo duplicado, marcar falta e confirmação manual de pagamento.
 
 **Próximos candidatos** (⬜ acima, por prioridade): criação de agendamento pela equipe, clínica e IA (status, origem, permissão de exame da clínica); webhook do Mercado Pago; criação de revisão pelo painel; cancelar/remarcar pelo agente; reserva de estoque. A função SQL de PEPS só dá para testar contra um banco de verdade (o de dev).
+
+## Etapa 16 — Financeiro das clínicas (aluguel, repasse, comissões e comprovantes)
+
+Cada clínica tem contas separadas, **sem encontro de contas entre elas** (decisão da clínica, 14/12/2026). Telas em `admin/financeiro-clinicas`; regras puras em `src/lib/financeiro-clinicas/regras.ts`; migration `v61`.
+
+| # | Regra | Onde | Teste |
+|---|-------|------|-------|
+| 16.1 | Três contas por clínica: **repasse** (clínica → BioPet: exames que a clínica cobrou do tutor), **comissões** (BioPet → clínica: comissão quando a BioPet recebeu direto) e **aluguel** (BioPet → clínica; só para clínica com contrato cadastrado). Um pagamento abate só a sua conta. | `SENTIDO_CONTA`, `saldoDaConta` | 🆕 |
+| 16.2 | Todo pagamento exige comprovante. **PIX**: o comprovante vai junto, senão não salva. **Dinheiro**: nasce "aguardando assinatura", fica **fora do saldo** e só conta quando a foto do recibo assinado (com o nome de quem assinou pela clínica) é anexada. | `validarNovoLancamento`, `statusInicial`, `contaNoSaldo`, `validarReciboAssinado` | 🆕 |
+| 16.3 | Valor > 0 e ≤ R$ 100.000, data válida e não futura. **Pagamento anterior ao sistema** e **saldo inicial** exigem observação e dispensam comprovante. | `validarNovoLancamento` | 🆕 |
+| 16.4 | O mesmo comprovante não entra duas vezes: mesmo arquivo (hash) ou mesmo ID de transação PIX em lançamento não cancelado → recusado. | `api/admin/financeiro-clinicas/lancamentos`, índices únicos da v61 | 🆕 |
+| 16.5 | Pagamento abate as cobranças **mais antigas primeiro** (saldo inicial sempre antes de tudo; no mesmo dia, o exame de número menor primeiro); o que passar do devido vira crédito. **Saldo inicial só existe no aluguel**: em repasse e comissão os exames pendentes já entram sozinhos, e um saldo inicial contaria em dobro. | `alocarPagamentos` | 🆕 |
+| 16.6 | Repasse/comissão: exame totalmente quitado pelo extrato ganha baixa automática (`repasse_confirmado`/`comissao_clinica_confirmada` + `*_via_extrato`). Cancelar o pagamento desfaz só as baixas que o extrato fez. Exame confirmado fora do extrato (antes da v61) já foi acertado e não entra na conta. A baixa também é refeita ao abrir o financeiro da clínica (exame novo, cancelado ou comissão que passou a ser devida mudam a fila sem lançamento). | `diferencaBaixas`, `exameEntraNaConta`, `sincronizarBaixas` | 🆕 |
+| 16.7 | Entra na conta de repasse o exame em que a clínica é a pagadora, não cancelado/faltou, com status `a_receber` ou `pago_clinica` e valor > 0, na **data do exame**. Comissão segue a 9.6/9.8 (só depois que a BioPet recebeu, nunca gratuito). | `dados.ts` | 🆕 |
+| 16.8 | Aluguel: cobrado mês a mês do início do contrato até o mês atual, com o valor do contrato vigente (reajuste = contrato novo a partir de um mês). Vence no dia escolhido ou no último dia do mês. Pagamentos semanais parciais abatem o mês mais antigo em aberto; mostra quanto foi pago na semana (segunda a domingo). | `competenciasAluguel`, `situacaoAluguel` | 🆕 |
+| 16.9 | Cancelar lançamento exige motivo e só acontece uma vez; o lançamento cancelado (inclusive saldo inicial) continua no extrato, riscado, sem mexer no saldo. | `validarCancelamento` | 🆕 |
+| 16.10 | A leitura automática do comprovante (Gemini) só **sugere** valor, data e ID (nunca sobrescreve o que a admin digitou); avisa quando o valor/data não batem com o digitado ou quando pagador/recebedor não correspondem ao sentido da conta. Não bloqueia: quem confirma é a admin. | `avaliarLeitura`, `comprovantes/ler` | 🆕 |
+| 16.11 | Só admin lança, cancela, anexa e vê comprovantes de todas as clínicas. A clínica vê só o próprio extrato e comprovantes no portal. | rotas `admin/financeiro-clinicas/*`, `clinica/financeiro` | 🆕 |
+| 16.12 | A confirmação antiga exame por exame (`admin/clinicas/[id]/repasse` e `/comissao`, e confirmar pagamento de exame pago pela clínica) foi desligada: o pagamento entra pelo financeiro da clínica, com comprovante. | rotas antigas | 🆕 |
+| 16.13 | Avisos no Dashboard: dinheiro aguardando recibo assinado há 2 dias ou mais; mês de aluguel com valor em aberto que já venceu ou vence em até 5 dias; a partir do dia 5, fechamento do mês anterior sem assinatura para clínica que teve movimento. Falha nesses avisos não derruba os outros alertas. | `alertasFinanceiroClinicas` | 🆕 |
+| 16.14 | Exportação em planilha (CSV para Excel): separador `;`, vírgula decimal, datas dd/mm/aaaa, inclui cancelados e aguardando; célula que começa com `= + - @` é neutralizada (proteção contra fórmula). | `csv.ts`, `exportar` | 🆕 |
+| 16.15 | No portal, a clínica não vê leitura da IA, ID da transação, nomes de quem lançou, observações nem motivo de cancelamento (vê só "Cancelado"); comprovante de outra clínica responde 404. | `financeiroParaPortal`, `clinica/financeiro` | 🆕 |
+
+**⚠️ Pontos para validar**
+- O exame entra no repasse na data do exame. A clínica pediu "no mês do pagamento", mas o sistema não sabe quando o tutor pagou à clínica. Se o tutor costuma pagar depois, é preciso registrar essa data.
+- Exames parceiros (labs) ainda não entram no quadro da clínica: aguardam as melhorias de Labs Parceiros.

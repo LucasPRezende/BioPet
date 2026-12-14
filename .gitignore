@@ -17,6 +17,7 @@ context-pdfs/.gemini-cache.json
 .vercel
 # scripts/ e ignorado por padrao (deny-by-default): ver scripts/.gitignore
 storage/laudos/
+storage/comprovantes/
 
 # Artefatos do experimento de comparação de modelos
 comparacao-modelos.txt

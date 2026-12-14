@@ -74,6 +74,7 @@ const NAV: NavGroup[] = [
       { icon: '📦', label: 'Estoque',    href: '/admin/estoque',   adminOnly: true },
       { icon: '🩸', label: 'Extrações',  href: '/admin/extracoes'  },
       { icon: '💸', label: 'Pagamentos', href: '/admin/pagamentos-comissao', adminOnly: true },
+      { icon: '💼', label: 'Financeiro das clínicas', href: '/admin/financeiro-clinicas', adminOnly: true },
     ],
   },
   {
