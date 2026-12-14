@@ -139,6 +139,15 @@ function linhaDoTipo(html: string, tipo: string): string {
 }
 
 describe('fechamento mensal da clínica', () => {
+  it('a linha "Emitido em" fica no mesmo bloco inquebrável das assinaturas (não sobra sozinha numa página)', () => {
+    const html = montarHtmlFechamentoClinica(fechamento())
+    const fim = html.match(/<section class="fim">([\s\S]*?)<\/section>\s*<\/article>/)?.[1] ?? ''
+    expect(fim).toContain('data-assinatura="clinica"')
+    expect(fim).toContain('data-assinatura="biopet"')
+    expect(fim).toContain('Emitido em')
+    expect(html).toMatch(/\.fim\{[^}]*break-inside:avoid/)
+  })
+
   it('cabeçalho com clínica e competência por extenso', () => {
     const t = texto(montarHtmlFechamentoClinica(fechamento()))
     expect(t).toContain('Fechamento mensal')
@@ -176,6 +185,8 @@ describe('fechamento mensal da clínica', () => {
     expect(ag).toContain('data-saldo="fora">—<')
     expect(ag).not.toContain('data-col="cobranca"')
     expect(ag).not.toContain('data-col="pagamento"')
+    // valor do dinheiro aguardando fica na coluna Pagamento (não entre Cobrança e Pagamento)
+    expect(ag).toMatch(/data-col-inativo="pagamento"><span class="valor-inativo">R\$\s777,77/)
 
     const can = linhaDoTipo(html, 'cancelado')
     expect(can).toContain('class="inativa cancelado"')
