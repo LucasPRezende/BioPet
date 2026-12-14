@@ -23,12 +23,19 @@ export async function POST(
     .single()
 
   if (!ag) return NextResponse.json({ error: 'Agendamento não encontrado.' }, { status: 404 })
+  // Exame que a clínica cobrou do tutor: o repasse da clínica à BioPet é
+  // registrado no Financeiro da clínica, com comprovante (migration v61).
+  if (ag.pagamento_responsavel === 'clinica') {
+    return NextResponse.json(
+      { error: 'Agora o pagamento é registrado no Financeiro da clínica, com comprovante.' },
+      { status: 409 },
+    )
+  }
   if (ag.status_pagamento !== 'a_receber') {
     return NextResponse.json({ error: 'Pagamento já confirmado ou não aplicável.' }, { status: 400 })
   }
 
-  const isRepasseClinica = ag.pagamento_responsavel === 'clinica'
-  const novoStatus = isRepasseClinica ? 'pago_clinica' : 'pago'
+  const novoStatus = 'pago'
 
   const now = new Date().toISOString()
   const updatePayload: Record<string, unknown> = {
@@ -38,7 +45,6 @@ export async function POST(
     // Confirmação manual só existe pra quem não passou pelo webhook do MP —
     // na prática, o tutor recebeu o link mas preferiu pagar presencial.
     entrega_pagamento: 'presencial',
-    ...(isRepasseClinica ? { repasse_confirmado: true, repasse_em: now } : {}),
   }
 
   // Expira preferência MP para que o link de cartão pare de funcionar

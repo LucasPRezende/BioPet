@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import AlertasFinanceiroClinicasCard from '@/components/financeiro-clinicas/AlertasFinanceiroClinicas'
+import { contarAlertasFinanceiro, type AlertasFinanceiroClinicas } from '@/components/financeiro-clinicas/util'
 
 interface Resumo {
   total_agendamentos: number
@@ -41,6 +43,8 @@ interface Alertas {
   falta_pagamento:             number
   falta_pagamento_valor:       number
   falta_pagamento_lista:       { id: number; tipo_exame: string; valor: number; status_pagamento: string; origem: 'tutor' | 'clinica'; data_hora: string; pet_nome: string; vencido: boolean }[]
+  // Financeiro das clínicas: recibos aguardando assinatura, aluguel em aberto, fechamento pendente
+  financeiro_clinicas?:        AlertasFinanceiroClinicas
 }
 
 interface VetEntry {
@@ -322,17 +326,9 @@ function VetModal({ userId, nome, inicio, fim, onClose }: {
   )
 }
 
-function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
-  clinica: ClinicaRow; onClose: () => void; onRepasseConfirmado: () => void
+function ClinicaModal({ clinica, onClose }: {
+  clinica: ClinicaRow; onClose: () => void
 }) {
-  const [selected, setSelected] = useState<Set<number>>(new Set())
-  const [saving, setSaving]     = useState(false)
-  const [error, setError]       = useState('')
-
-  const [selectedCom, setSelectedCom] = useState<Set<number>>(new Set())
-  const [savingCom, setSavingCom]     = useState(false)
-  const [errorCom, setErrorCom]       = useState('')
-
   const pendentes    = clinica.agendamentos.filter(ag => !ag.repasse_confirmado && ag.pagamento_responsavel === 'clinica')
   const diretos       = clinica.agendamentos.filter(ag => !ag.repasse_confirmado && ag.pagamento_responsavel !== 'clinica' && !ag.comissao_clinica)
   const confirmados   = clinica.agendamentos.filter(ag => ag.repasse_confirmado)
@@ -342,49 +338,6 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
   const PAG_LABELS: Record<string, string> = {
     'a_receber': 'A receber', 'pendente': 'Pendente',
     'pago': 'Pago', 'pago_clinica': 'Pago (clínica)',
-  }
-
-  function togglePendente(id: number) {
-    setSelected(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s })
-  }
-
-  function toggleAll() {
-    setSelected(selected.size === pendentes.length ? new Set() : new Set(pendentes.map(ag => ag.id)))
-  }
-
-  function toggleCom(id: number) {
-    setSelectedCom(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s })
-  }
-
-  function toggleAllCom() {
-    setSelectedCom(selectedCom.size === comissaoPendente.length ? new Set() : new Set(comissaoPendente.map(ag => ag.id)))
-  }
-
-  const selectedTotal    = Array.from(selected).reduce((s, id) => s + (pendentes.find(ag => ag.id === id)?.valor ?? 0), 0)
-  const selectedComTotal = Array.from(selectedCom).reduce((s, id) => s + (comissaoPendente.find(ag => ag.id === id)?.comissao_valor ?? 0), 0)
-
-  async function confirmarRepasse() {
-    if (!selected.size) return
-    setSaving(true); setError('')
-    const res = await fetch(`/api/admin/clinicas/${clinica.clinica_id}/repasse`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agendamento_ids: Array.from(selected) }),
-    })
-    if (!res.ok) { const d = await res.json(); setError(d.error ?? 'Erro ao confirmar.') }
-    else { setSelected(new Set()); onRepasseConfirmado() }
-    setSaving(false)
-  }
-
-  async function confirmarComissao() {
-    if (!selectedCom.size) return
-    setSavingCom(true); setErrorCom('')
-    const res = await fetch(`/api/admin/clinicas/${clinica.clinica_id}/comissao`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agendamento_ids: Array.from(selectedCom) }),
-    })
-    if (!res.ok) { const d = await res.json(); setErrorCom(d.error ?? 'Erro ao confirmar.') }
-    else { setSelectedCom(new Set()); onRepasseConfirmado() }
-    setSavingCom(false)
   }
 
   return (
@@ -399,22 +352,29 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
         </div>
         <div className="overflow-y-auto flex-1 p-6 space-y-6">
 
+          {/* Pagamentos (repasse e comissão) agora são registrados no
+              Financeiro da clínica, com comprovante — a baixa dos exames é
+              automática a partir do extrato. */}
+          <div className="bg-[#19202d]/[0.03] border border-gray-200 rounded-xl px-4 py-3 flex items-center gap-3 flex-wrap">
+            <p className="text-xs text-gray-600 flex-1 min-w-[200px]">
+              Repasse e comissão são registrados no Financeiro da clínica, com comprovante. A baixa dos exames é automática.
+            </p>
+            <Link href={`/admin/financeiro-clinicas/${clinica.clinica_id}`}
+              className="px-4 py-2 bg-[#19202d] text-white text-sm font-semibold rounded-lg hover:bg-[#232d3f] transition whitespace-nowrap">
+              💼 Registrar pagamento no Financeiro da clínica
+            </Link>
+          </div>
+
           {/* Repasse pendente */}
           {pendentes.length > 0 && (
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="text-xs font-bold text-indigo-600 uppercase tracking-wide">
-                  Repasse pendente — {formatBRL(clinica.repasse_pendente)}
-                </h4>
-                <button onClick={toggleAll} className="text-xs text-[#8a6e36] hover:underline">
-                  {selected.size === pendentes.length ? 'Desmarcar todos' : 'Selecionar todos'}
-                </button>
-              </div>
+              <h4 className="text-xs font-bold text-indigo-600 uppercase tracking-wide mb-2">
+                Repasse pendente — {formatBRL(clinica.repasse_pendente)}
+              </h4>
               <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-xs text-gray-400 uppercase">
-                    <th className="py-2 px-2 w-8" />
                     <th className="text-left py-2 px-2">Pet</th>
                     <th className="text-left py-2 px-2">Exame</th>
                     <th className="text-left py-2 px-2">Data</th>
@@ -423,10 +383,7 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {pendentes.map(ag => (
-                    <tr key={ag.id} onClick={() => togglePendente(ag.id)} className="hover:bg-indigo-50/30 cursor-pointer">
-                      <td className="py-2 px-2">
-                        <input type="checkbox" checked={selected.has(ag.id)} onChange={() => togglePendente(ag.id)} onClick={e => e.stopPropagation()} />
-                      </td>
+                    <tr key={ag.id} className="hover:bg-indigo-50/30">
                       <td className="py-2 px-2 font-medium text-[#19202d]">{ag.pet_nome}</td>
                       <td className="py-2 px-2 text-gray-600">{ag.tipo_exame}</td>
                       <td className="py-2 px-2 text-gray-500 whitespace-nowrap">{formatDateTime(ag.data_hora)}</td>
@@ -436,34 +393,19 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
                 </tbody>
               </table>
               </div>
-              {error && <p className="text-xs text-red-600 mt-2">{error}</p>}
-              <div className="mt-3">
-                <button onClick={confirmarRepasse} disabled={!selected.size || saving}
-                  className="px-4 py-2 bg-[#19202d] text-white text-sm font-semibold rounded-lg disabled:opacity-40 hover:bg-[#232d3f] transition">
-                  {saving
-                    ? 'Confirmando...'
-                    : `Confirmar repasse — ${selected.size} selecionado${selected.size !== 1 ? 's' : ''} (${formatBRL(selectedTotal)})`}
-                </button>
-              </div>
             </div>
           )}
 
-          {/* Comissão de teste rápido a pagar à clínica (BioPet recebeu direto do tutor) */}
+          {/* Comissão a pagar à clínica (BioPet recebeu direto do tutor) */}
           {comissaoPendente.length > 0 && (
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="text-xs font-bold text-amber-600 uppercase tracking-wide">
-                  Comissão a pagar — {formatBRL(clinica.comissao_pendente)}
-                </h4>
-                <button onClick={toggleAllCom} className="text-xs text-[#8a6e36] hover:underline">
-                  {selectedCom.size === comissaoPendente.length ? 'Desmarcar todos' : 'Selecionar todos'}
-                </button>
-              </div>
+              <h4 className="text-xs font-bold text-amber-600 uppercase tracking-wide mb-2">
+                Comissão a pagar — {formatBRL(clinica.comissao_pendente)}
+              </h4>
               <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-xs text-gray-400 uppercase">
-                    <th className="py-2 px-2 w-8" />
                     <th className="text-left py-2 px-2">Pet</th>
                     <th className="text-left py-2 px-2">Exame</th>
                     <th className="text-left py-2 px-2">Data</th>
@@ -472,10 +414,7 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {comissaoPendente.map(ag => (
-                    <tr key={ag.id} onClick={() => toggleCom(ag.id)} className="hover:bg-amber-50/30 cursor-pointer">
-                      <td className="py-2 px-2">
-                        <input type="checkbox" checked={selectedCom.has(ag.id)} onChange={() => toggleCom(ag.id)} onClick={e => e.stopPropagation()} />
-                      </td>
+                    <tr key={ag.id} className="hover:bg-amber-50/30">
                       <td className="py-2 px-2 font-medium text-[#19202d]">{ag.pet_nome}</td>
                       <td className="py-2 px-2 text-gray-600">{ag.comissao_exame}</td>
                       <td className="py-2 px-2 text-gray-500 whitespace-nowrap">{formatDateTime(ag.data_hora)}</td>
@@ -484,15 +423,6 @@ function ClinicaModal({ clinica, onClose, onRepasseConfirmado }: {
                   ))}
                 </tbody>
               </table>
-              </div>
-              {errorCom && <p className="text-xs text-red-600 mt-2">{errorCom}</p>}
-              <div className="mt-3">
-                <button onClick={confirmarComissao} disabled={!selectedCom.size || savingCom}
-                  className="px-4 py-2 bg-[#19202d] text-white text-sm font-semibold rounded-lg disabled:opacity-40 hover:bg-[#232d3f] transition">
-                  {savingCom
-                    ? 'Confirmando...'
-                    : `Confirmar comissão paga — ${selectedCom.size} selecionado${selectedCom.size !== 1 ? 's' : ''} (${formatBRL(selectedComTotal)})`}
-                </button>
               </div>
             </div>
           )}
@@ -671,7 +601,7 @@ export default function DashboardPage() {
   const estoqueBaixo    = alertas?.estoque_baixo    ?? []
   const estoqueValidade = alertas?.estoque_validade ?? []
   const hasAlertas = alertas && (alertas.laudos_sem_agendamento > 0 || alertas.falta_laudo > 0 || alertas.falta_pagamento > 0
-    || estoqueBaixo.length > 0 || estoqueValidade.length > 0)
+    || estoqueBaixo.length > 0 || estoqueValidade.length > 0 || contarAlertasFinanceiro(alertas.financeiro_clinicas) > 0)
 
   // Comissão de teste rápido que a BioPet ainda deve a clínicas parceiras
   // (recebimento foi direto — ver [[feature_comissao_clinica_biopet_direto]]).
@@ -857,6 +787,7 @@ export default function DashboardPage() {
                 )}
               </div>
             )}
+            <AlertasFinanceiroClinicasCard alertas={alertas.financeiro_clinicas} />
             </>
             )}
           </div>
@@ -1250,13 +1181,6 @@ export default function DashboardPage() {
         <ClinicaModal
           clinica={clinicaModal}
           onClose={() => setClinicaModal(null)}
-          onRepasseConfirmado={async () => {
-            const novas = await fetchStats(true)
-            if (novas && clinicaModal) {
-              const atualizada = novas.find(c => c.clinica_id === clinicaModal.clinica_id)
-              if (atualizada) setClinicaModal(atualizada)
-            }
-          }}
         />
       )}
     </div>

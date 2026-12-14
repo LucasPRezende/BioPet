@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { TabelaRelatorio, CardTotal } from '@/components/RelatorioRepasseTabela'
 
 interface AgClinica {
@@ -210,6 +211,13 @@ function RelatorioRepasseContent() {
             >
               🖨️ Imprimir / Salvar PDF
             </button>
+            {/* Pagamentos de repasse/comissão agora ficam no Financeiro da clínica */}
+            <Link
+              href={selecionada === 'todas' ? '/admin/financeiro-clinicas' : `/admin/financeiro-clinicas/${selecionada}`}
+              className="text-xs text-[#8a6e36] hover:underline font-semibold print:hidden"
+            >
+              Abrir financeiro da clínica →
+            </Link>
           </div>
         </div>
 

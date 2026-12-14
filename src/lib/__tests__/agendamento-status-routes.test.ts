@@ -114,10 +114,12 @@ describe('confirmar pagamento manual', () => {
     expect(upd).not.toHaveProperty('repasse_confirmado')
   })
 
-  it('clínica: vira pago_clinica com repasse confirmado', async () => {
+  it('clínica: 409, o repasse agora é registrado no Financeiro da clínica (com comprovante)', async () => {
     fake.tabelas.agendamentos = [{ id: 5, status_pagamento: 'a_receber', pagamento_responsavel: 'clinica', mp_preference_id: null }]
-    expect((await (await confirmar()).json()).status_pagamento).toBe('pago_clinica')
-    expect(fake.updatesDe('agendamentos')[0]).toMatchObject({ status_pagamento: 'pago_clinica', repasse_confirmado: true })
+    const r = await confirmar()
+    expect(r.status).toBe(409)
+    expect((await r.json()).error).toMatch(/Financeiro da clínica/)
+    expect(fake.updatesDe('agendamentos')).toHaveLength(0)
   })
 
   it('tinha link de cartão: o link é apagado', async () => {

@@ -120,6 +120,48 @@ export function comissaoClinicaDoLaudo(
   return valor > 0 ? { valor, caso } : null
 }
 
+type RelNome = { nome: string } | { nome: string }[] | null | undefined
+type ValorBanco = number | string | null | undefined
+
+export interface AgendamentoItensComissao {
+  agendamento_exames?:         { tipo_exame: string; comissao_clinica: ValorBanco }[] | null
+  agendamento_testes_rapidos?: { comissao: ValorBanco; testes_rapidos?: RelNome }[] | null
+  agendamento_bioquimica?:     { comissao: ValorBanco; bioquimica_exames?: RelNome }[] | null
+  agendamento_pcr?:            { comissao: ValorBanco; exames_pcr?: RelNome }[] | null
+}
+
+/**
+ * Comissão de clínica de um agendamento inteiro (relatório de clínicas e
+ * financeiro das clínicas): soma os sub-exames com comissão > 0 (Teste Rápido,
+ * Bioquímica, PCR) e as linhas de agendamento_exames com comissao_clinica > 0.
+ * `nomes` traz só o que gera comissão (ex.: "FIV/FeLV", "PCR Erliquiose",
+ * "Hemograma"). Não decide SE a comissão é devida — ver comissaoClinicaDevida.
+ */
+export function itensComissaoClinica(ag: AgendamentoItensComissao): { valor: number; nomes: string[] } {
+  const lista = <T,>(v: T[] | null | undefined): T[] => (Array.isArray(v) ? v : [])
+  const nomeSub = (rel: RelNome) => (Array.isArray(rel) ? rel[0] : rel)?.nome
+  const testes = lista(ag.agendamento_testes_rapidos).filter(t => Number(t.comissao ?? 0) > 0)
+  const bio    = lista(ag.agendamento_bioquimica).filter(b => Number(b.comissao ?? 0) > 0)
+  const pcr    = lista(ag.agendamento_pcr).filter(p => Number(p.comissao ?? 0) > 0)
+  const exames = lista(ag.agendamento_exames).filter(e => Number(e.comissao_clinica ?? 0) > 0)
+  const valor = testes.reduce((s, t) => s + Number(t.comissao ?? 0), 0)
+    + bio.reduce((s, b) => s + Number(b.comissao ?? 0), 0)
+    + pcr.reduce((s, p) => s + Number(p.comissao ?? 0), 0)
+    + exames.reduce((s, e) => s + Number(e.comissao_clinica ?? 0), 0)
+  const nomes = [
+    ...testes.map(t => nomeSub(t.testes_rapidos)).filter((n): n is string => !!n),
+    ...bio.map(b => nomeSub(b.bioquimica_exames)).filter((n): n is string => !!n),
+    ...pcr.map(p => `PCR ${nomeSub(p.exames_pcr) ?? ''}`.trim()),
+    ...exames.map(e => e.tipo_exame),
+  ]
+  return { valor, nomes }
+}
+
+/** Só o valor de {@link itensComissaoClinica}. */
+export function valorComissaoClinicaAgendamento(ag: AgendamentoItensComissao): number {
+  return itensComissaoClinica(ag).valor
+}
+
 /** Tipos de exame que pagam comissão ao vet da extração. */
 export function tiposComExtracao(tabela: ComissoesDoExame[]): string[] {
   return tabela.filter(c => num(c.comissao_extracao) > 0).map(c => c.tipo_exame)
