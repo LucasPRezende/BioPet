@@ -179,6 +179,11 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 11.16 | A IA sabe quem é o cliente (nome, pets, revisões) em **toda** mensagem; a oferta proativa de revisão é só na primeira. | `revisoes-disponiveis`, `agente/webhook` | ✅ |
 | 11.17 | Instância do WhatsApp caída (`close`) avisa por Telegram a **qualquer hora**; os demais alertas seguem só no horário de atendimento. Voltando a `open`, avisa que reconectou. | `vigia` | ✅ |
 | 11.18 | Comandos do Telegram (`/status`, `/qr`, `/codigo`; `/reiniciar` e `/desconectar` com confirmação própria) só para o chat privado do dono; a rota exige o segredo do webhook. | `telegram-comandos`, `telegram/webhook` | ✅ |
+| 11.19 | O nome do veterinário é reconhecido mesmo com grafia diferente e som igual (Ives/Yves). | `veterinario-nome` | ✅ |
+| 11.20 | Pedido de HOJE cujo horário já passou: a IA é avisada na hora de escalar e não repete o horário. | `horario-passado` | ✅ |
+| 11.21 | Dizer que **vai** pagar em dinheiro agenda normalmente (preço PIX, anotado nas observações); só quem diz que **já pagou** vai para atendente. | prompt | comportamental |
+| 11.22 | Resultado de exame já feito anexado pelo cliente é contexto, não pedido de agendamento. | `midia-texto`, `midia` | ✅ |
+| 11.23 | `agendado` = confirmado pela clínica: a IA recebe `confirmado` e `pago` em meus_agendamentos. | `agente/meus-agendamentos` | ✅ |
 
 ---
 

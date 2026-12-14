@@ -18,6 +18,21 @@ function palavras(nome: string): string[] {
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter((p) => p.length >= 2 && !TITULOS_E_LIGACOES.has(p))
+    .map(chaveFonetica)
+}
+
+/**
+ * Grafias que soam igual viram a mesma chave: o cliente escreve "Ives", o
+ * cadastro tem "YVES" (caso 904, 11/11/2026 — o agendamento saiu sem veterinário
+ * e a IA disse à cliente que ele "não foi localizado"). Só vale para a palavra
+ * INTEIRA, então outra pessoa continua sem casar.
+ */
+function chaveFonetica(p: string): string {
+  return p
+    .replace(/ph/g, 'f')
+    .replace(/y/g, 'i')
+    .replace(/w/g, 'v')
+    .replace(/(.)\1+/g, '$1') // "Jessica"/"Jesica", "Thaynara"/"Thainara" não dependem de letra dobrada
 }
 
 /**
