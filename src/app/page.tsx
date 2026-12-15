@@ -218,16 +218,24 @@ export default function LandingPage() {
                       fill
                       sizes="288px"
                       quality={95}
-                      className={`object-cover ${person.photoPosition ?? 'object-top'}`}
+                      className={`object-cover ${person.photoClassName ?? 'object-center'}`}
                     />
                   </div>
                   <h3 className="text-lg font-extrabold text-[#19202d]">{person.name}</h3>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#8a6e36] mt-2 mb-4">
-                    {person.role}
+                  <p className="mt-2 min-h-[2.4rem] flex flex-col justify-center text-[11px] font-bold uppercase tracking-wider text-[#8a6e36] leading-snug">
+                    <span>{person.roleLines[0]}</span>
+                    <span className="whitespace-nowrap">{person.roleLines[1]}</span>
                   </p>
-                  <div className="space-y-2.5 text-left text-sm text-slate-600 leading-relaxed">
-                    {person.paragraphs.map((p, idx) => (
-                      <p key={idx}>{p.text}</p>
+                  <div className="w-10 h-0.5 bg-[#c4a35a]/50 rounded-full mx-auto my-4" />
+                  <p className="text-sm text-slate-600 leading-relaxed flex-1">{person.bio}</p>
+                  <div className="mt-5 pt-4 border-t border-slate-200/80 flex flex-wrap justify-center gap-1.5">
+                    {person.specialties.map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-[#19202d]"
+                      >
+                        {tag}
+                      </span>
                     ))}
                   </div>
                 </article>

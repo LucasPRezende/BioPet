@@ -8,11 +8,12 @@ export interface BiopetFaqItem {
 export interface BiopetTeamMember {
   name: string
   role: string
+  roleLines: [string, string]
   photo: string
   photoAlt: string
-  photoPosition?: string
-  paragraphs: { text: string; highlight?: string }[]
-  summary: string
+  photoClassName?: string
+  bio: string
+  specialties: string[]
 }
 
 export const BIOPET_INFO = {
@@ -84,53 +85,32 @@ export const BIOPET_TEAM: BiopetTeamMember[] = [
   {
     name: 'Luciana Pereira de Brites',
     role: 'Responsável Técnica e Proprietária • CRMV-RJ 12923',
+    roleLines: ['Responsável Técnica e Proprietária', 'CRMV-RJ 12923'],
     photo: '/equipe-luciana.jpg',
     photoAlt: 'Dra. Luciana Pereira de Brites, médica veterinária da BioPet em Volta Redonda',
-    photoPosition: 'object-center',
-    summary:
-      'Médica Veterinária e Zootecnista formada pela UFRRJ, com pós-graduação em Diagnóstico por Imagem. Atua na área desde 2014, com cursos na NAUS e USP de Pirassununga.',
-    paragraphs: [
-      {
-        text: 'Médica Veterinária e Zootecnista formada pela UFRRJ, com pós-graduação em Diagnóstico por Imagem. Atua na área desde 2014, com sólida experiência e constante atualização profissional por meio de cursos realizados na NAUS e na USP de Pirassununga.',
-      },
-      {
-        text: 'Possui aprimoramento em citologia, hematologia e análises clínicas.',
-      },
-    ],
+    photoClassName: 'object-center',
+    bio: 'Médica Veterinária e Zootecnista pela UFRRJ, pós-graduada em Diagnóstico por Imagem. Atua na área desde 2014, com atualizações pela NAUS e USP de Pirassununga e aprimoramento em análises clínicas.',
+    specialties: ['Diagnóstico por Imagem', 'Citologia', 'Hematologia', 'Análises Clínicas'],
   },
   {
     name: 'Lucas Orgal',
     role: 'Especialista em Ortopedia e Traumatologia',
+    roleLines: ['Especialista em Ortopedia', 'e Traumatologia'],
     photo: '/equipe-lucas.jpg',
     photoAlt: 'Dr. Lucas Orgal, especialista em ortopedia veterinária da BioPet',
-    photoPosition: 'object-center',
-    summary:
-      'Médico Veterinário formado pela Universidade Severino Sombra (2014), especialista em ortopedia e traumatologia e pós-graduando em Neurologia e Neurocirurgia.',
-    paragraphs: [
-      {
-        text: 'Médico Veterinário formado pela Universidade Severino Sombra (2014), especialista em ortopedia e traumatologia. Possui aprimoramento em radiologia do aparelho locomotor e constante atualização profissional por meio de cursos e aperfeiçoamentos.',
-      },
-      {
-        text: 'Atualmente, também é pós-graduando em Neurologia e Neurocirurgia.',
-      },
-    ],
+    photoClassName: 'object-center',
+    bio: 'Médico Veterinário formado pela Universidade Severino Sombra (2014), especialista em ortopedia e traumatologia, com aprimoramento em radiologia do aparelho locomotor e pós-graduação em andamento em Neurologia e Neurocirurgia.',
+    specialties: ['Ortopedia', 'Traumatologia', 'Radiologia Locomotora', 'Neurologia'],
   },
   {
     name: 'Andreza Moreira de Souza',
     role: 'Diagnóstico por Imagem e Patologia Clínica',
+    roleLines: ['Diagnóstico por Imagem', 'e Patologia Clínica'],
     photo: '/Andreza.jpg',
     photoAlt: 'Dra. Andreza Moreira de Souza, diagnóstico por imagem e patologia clínica da BioPet',
-    photoPosition: 'object-top',
-    summary:
-      'Médica Veterinária formada pela UFRRJ (2021), pós-graduada em Diagnóstico por Imagem e Endocrinologia Veterinária, pós-graduanda em Patologia Clínica.',
-    paragraphs: [
-      {
-        text: 'Médica Veterinária formada pela UFRRJ (2021), com pós-graduação em Diagnóstico por Imagem e Endocrinologia Veterinária. Realizou cursos de atualização em ultrassonografia pela NAUS.',
-      },
-      {
-        text: 'Atualmente é pós-graduanda em Patologia Clínica, com foco na integração diagnóstica e precisão nos resultados laboratoriais.',
-      },
-    ],
+    photoClassName: 'object-top scale-110 origin-top',
+    bio: 'Médica Veterinária formada pela UFRRJ (2021), pós-graduada em Diagnóstico por Imagem e Endocrinologia Veterinária, com cursos pela NAUS e pós-graduação em andamento em Patologia Clínica.',
+    specialties: ['Ultrassonografia', 'Endocrinologia', 'Patologia Clínica'],
   },
 ]
 
