@@ -39,7 +39,7 @@ export const EXAMES_CATALOGO: ExameItem[] = [
     description:
       'A ultrassonografia veterinária permite avaliar em tempo real a arquitetura e integridade de órgãos abdominais, gestação, trato urinário e alterações torácicas ou cervicais, sem radiação ionizante e com mínimo estresse para cães e gatos.',
     preparo:
-      'Para ultrassonografia abdominal, recomenda-se jejum alimentar de 6 a 8 horas (água liberada) e evitar que o pet urine imediatamente antes do exame, facilitando a avaliação da bexiga.',
+      'Jejum alimentar de 12 horas (sem comida) quando solicitado pelo médico veterinário clínico ou para pesquisa de corpo estranho (ingestão de plástico, metal, etc.). Água pode ficar disponível normalmente; procure evitar que o pet urine logo antes do exame para facilitar a avaliação da bexiga.',
     indicacoes: [
       'Investigação de dor abdominal, vômitos, diarreia ou perda de apetite',
       'Avaliação de fígado, baço, rins, bexiga, adrenal e trato gastrointestinal',
@@ -59,9 +59,9 @@ export const EXAMES_CATALOGO: ExameItem[] = [
     ],
     faqs: [
       {
-        question: 'Qual o jejum para ultrassonografia veterinária abdominal?',
+        question: 'Qual o jejum para ultrassonografia veterinária?',
         answer:
-          'O ideal é manter jejum alimentar de 6 a 8 horas antes do exame, com água fresca liberada. Em casos de filhotes, pets diabéticos ou emergências, confirme a orientação pelo WhatsApp.',
+          'Quando solicitado pelo clínico ou para pesquisa de corpo estranho (como ingestão de plástico, metal ou outros objetos), o preparo é jejum alimentar de 12 horas, deixando água disponível normalmente. Em casos de filhotes, pets diabéticos ou emergências, confirme a orientação pelo WhatsApp.',
       },
       {
         question: 'Precisa tosar o pelo do pet para fazer o ultrassom?',
@@ -223,7 +223,7 @@ export const EXAMES_CATALOGO: ExameItem[] = [
     description:
       'O estudo com Doppler colorido e espectral complementa a ultrassonografia convencional ao mapear a direção, velocidade e padrão da circulação sanguínea em órgãos, vasos abdominais e nódulos.',
     preparo:
-      'Segue o mesmo preparo do exame ultrassonográfico indicado (geralmente jejum alimentar de 6 a 8 horas para avaliação abdominal).',
+      'Segue o mesmo preparo do exame ultrassonográfico indicado (jejum alimentar de 12 horas quando solicitado pelo clínico ou em pesquisa de corpo estranho; água pode ficar disponível).',
     indicacoes: [
       'Avaliação vascular de fígado, rins, baço e vasos abdominais (como pesquisa de shunts)',
       'Caracterização de vascularização em nódulos e massas internas',
@@ -269,7 +269,7 @@ export const EXAMES_CATALOGO: ExameItem[] = [
     description:
       'A elastografia é uma técnica avançada de ultrassonografia que mede a elasticidade e rigidez de órgãos e lesões focais sem necessidade de procedimentos invasivos, agregando precisão na investigação hepática, esplênica e nodular.',
     preparo:
-      'Quando associada à avaliação abdominal, segue o jejum alimentar de 6 a 8 horas (água liberada) conforme orientação no agendamento.',
+      'Quando associada à avaliação abdominal, segue o preparo da ultrassonografia (jejum alimentar de 12 horas quando solicitado pelo clínico ou em pesquisa de corpo estranho, com água disponível) conforme orientação no agendamento.',
     indicacoes: [
       'Avaliação complementar de hepatopatias crônicas e alterações parenquimatosas',
       'Análise de rigidez de nódulos hepáticos, esplênicos ou superficiais',

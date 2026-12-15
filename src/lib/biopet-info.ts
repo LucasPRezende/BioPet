@@ -149,7 +149,7 @@ export const BIOPET_FAQS: BiopetFaqItem[] = [
   {
     question: 'Meu pet precisa fazer jejum para ultrassonografia ou exame de sangue?',
     answer:
-      'Para ultrassonografia abdominal e alguns exames bioquímicos costuma ser indicado jejum alimentar de 6 a 8 horas (mantendo água fresca à vontade). Ao agendar pelo WhatsApp, confirmamos o preparo ideal conforme os exames solicitados.',
+      'Na ultrassonografia, indica-se jejum alimentar de 12 horas (sem comida) quando pedido pelo clínico ou para pesquisa de corpo estranho (plástico, metal, etc.), podendo deixar água disponível. Já para exames bioquímicos de sangue costuma-se pedir 8 a 12 horas de jejum alimentar. Ao agendar pelo WhatsApp, confirmamos o preparo exato.',
   },
   {
     question: 'Em quanto tempo sai o resultado / laudo dos exames?',

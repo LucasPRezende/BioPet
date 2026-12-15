@@ -31,6 +31,10 @@ describe('Catálogo de exames da Landing Page', () => {
   it('resolve getExameBySlug para slugs válidos e retorna undefined para inexistentes', () => {
     const ultrassom = getExameBySlug('ultrassonografia-veterinaria')
     expect(ultrassom?.title).toBe('Ultrassonografia Veterinária')
+    expect(ultrassom?.preparo).toContain('12 horas')
+    expect(ultrassom?.preparo.toLowerCase()).toContain('corpo estranho')
+    expect(ultrassom?.preparo.toLowerCase()).toContain('água')
+    expect(ultrassom?.preparo).not.toContain('6 a 8 horas')
     expect(getExameBySlug('exame-inexistente')).toBeUndefined()
   })
 
