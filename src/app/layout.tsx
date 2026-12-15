@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Plus_Jakarta_Sans } from 'next/font/google'
+import { SITE_URL } from '@/lib/biopet-info'
 import './globals.css'
 
 const font = Plus_Jakarta_Sans({
@@ -8,12 +9,48 @@ const font = Plus_Jakarta_Sans({
   display: 'swap',
 })
 
+const DEFAULT_TITLE =
+  'BioPet | Laboratório Veterinário e Diagnóstico por Imagem em Volta Redonda – RJ'
+const DEFAULT_DESCRIPTION =
+  'Laboratório veterinário em Niterói, Volta Redonda – RJ. Ultrassonografia, Raio-X Digital, Análises Clínicas, Doppler, Elastografia, Hemogasometria e Testes Rápidos. Laudos em até 48h.'
+
 export const metadata: Metadata = {
-  title: 'BioPet – Laboratório Veterinário',
-  description: 'Laboratório Veterinário de Análises Clínicas e Diagnóstico por Imagem',
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: DEFAULT_TITLE,
+    template: '%s | BioPet Volta Redonda',
+  },
+  description: DEFAULT_DESCRIPTION,
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    type: 'website',
+    locale: 'pt_BR',
+    url: SITE_URL,
+    siteName: 'BioPet – Laboratório Veterinário',
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [
+      {
+        url: '/logo.png',
+        alt: 'BioPet – Laboratório Veterinário e Diagnóstico por Imagem em Volta Redonda',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: ['/logo.png'],
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
   icons: {
-    icon:    '/logo.png',
-    apple:   '/logo.png',
+    icon: '/logo.png',
+    apple: '/logo.png',
     shortcut: '/logo.png',
   },
 }
