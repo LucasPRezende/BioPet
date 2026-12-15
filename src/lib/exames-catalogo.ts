@@ -17,6 +17,7 @@ export interface ExameItem {
   preparo: string
   indicacoes: string[]
   equipamento: string
+  paineis?: string[]
   metaTitle: string
   metaDescription: string
   keywords: string[]
@@ -342,6 +343,118 @@ export const EXAMES_CATALOGO: ExameItem[] = [
         question: 'Em quanto tempo sai o resultado do teste rápido?',
         answer:
           'O resultado fica pronto em minutos, agilizando a conduta clínica do médico veterinário.',
+      },
+    ],
+  },
+  {
+    slug: 'pcr-veterinario',
+    shortTitle: 'PCR',
+    title: 'PCR Veterinário',
+    category: 'Laboratório',
+    badge: 'Biologia molecular',
+    prazo: 'Alta sensibilidade',
+    photo: '/servico-pcr.jpg',
+    photoAlt:
+      'Exame de PCR veterinário por biologia molecular na BioPet em Volta Redonda',
+    summary:
+      'Diagnóstico molecular de alta sensibilidade para FIV, FeLV, Cinomose, Mycoplasma felis, Leishmania, Leptospira, Doenças do Carrapato e painéis completos.',
+    description:
+      'O exame de PCR veterinário utiliza biologia molecular para detectar diretamente o material genético (DNA/RNA) de vírus, bactérias e hemoparasitas em cães e gatos, garantindo altíssima sensibilidade e especificidade inclusive em infecções iniciais ou casos inconclusivos.',
+    preparo:
+      'Não exige jejum prévio. A coleta de sangue ou swab varia conforme o agente pesquisado e segue o pedido do médico veterinário.',
+    indicacoes: [
+      'Confirmação molecular de FIV, FeLV e Mycoplasma felis em felinos',
+      'Investigação de Cinomose e Leptospirose em cães',
+      'Pesquisa de hemoparasitoses e doenças do carrapato (Babesia spp., Ehrlichia spp., Anaplasma platys)',
+      'Painéis completos para Leishmania spp., Anemia Canina e Hemoparasitas',
+    ],
+    equipamento:
+      'Plataforma de PCR veterinário molecular voltada para detecção direta de agentes infecciosos em cães e gatos.',
+    paineis: [
+      'Mycoplasma felis',
+      'FIV',
+      'Leucemia Felina (FeLV)',
+      'FIV e FeLV',
+      'Cinomose',
+      'Babesia spp.',
+      'Ehrlichia spp.',
+      'Leishmania spp.',
+      'Anaplasma platys',
+      'Leptospira spp.',
+      'Doenças do Carrapato (4 agentes)',
+      'Painel Anemia Canina',
+      'Painel Hemoparasitas BioPet (Ehrlichia, Babesia, Anaplasma e Leishmaniose)',
+    ],
+    metaTitle: 'PCR Veterinário em Volta Redonda – RJ (FIV/FeLV, Cinomose, Hemoparasitas)',
+    metaDescription:
+      'Exame PCR veterinário em Volta Redonda: Mycoplasma felis, FIV/FeLV, Cinomose, Babesia, Ehrlichia, Leishmania, Anaplasma, Leptospira e painéis completos na BioPet.',
+    keywords: [
+      'PCR veterinário Volta Redonda',
+      'PCR FIV FeLV Volta Redonda',
+      'PCR Cinomose Volta Redonda',
+      'PCR doença do carrapato Leishmania Volta Redonda',
+    ],
+    faqs: [
+      {
+        question: 'Qual a diferença entre o exame PCR e o Teste Rápido veterinário?',
+        answer:
+          'O Teste Rápido é uma triagem imunocromatográfica com resultado em minutos. Já o PCR analisa diretamente o DNA ou RNA do agente infeccioso por biologia molecular, oferecendo sensibilidade superior para confirmar casos suspeitos, infecções precoces ou acompanhar tratamentos.',
+      },
+      {
+        question: 'Quais exames e painéis de PCR a BioPet realiza?',
+        answer:
+          'Realizamos PCR para Mycoplasma felis, FIV, FeLV, FIV e FeLV, Cinomose, Babesia spp., Ehrlichia spp., Leishmania spp., Anaplasma platys, Leptospira spp., Doenças do Carrapato (4 agentes), Painel Anemia Canina e Painel Hemoparasitas BioPet.',
+      },
+    ],
+  },
+  {
+    slug: 'urinalise-veterinaria',
+    shortTitle: 'Urinálise',
+    title: 'Urinálise Veterinária',
+    category: 'Laboratório',
+    badge: '11 e 14 parâmetros',
+    prazo: 'Laudo em até 48h',
+    photo: '/servico-urinalise.jpg',
+    photoAlt:
+      'Exame de urinálise veterinária de 11 e 14 parâmetros na BioPet em Volta Redonda',
+    summary:
+      'Avaliação completa da urina nas versões de 11 parâmetros e 14 parâmetros, com exame físico, químico e sedimentoscopia para saúde renal e urinária.',
+    description:
+      'A urinálise veterinária (disponível nas versões de 11 parâmetros e 14 parâmetros) avalia características físicas, bioquímicas e microscópicas da urina, permitindo identificar precocemente infecções urinárias, cristais, cálculos, alterações renais e distúrbios metabólicos em cães e gatos.',
+    preparo:
+      'A coleta pode ser feita na clínica (inclusive guiada por ultrassom quando indicada) ou trazida em frasco estéril conforme orientação. Confirme o preparo e o tempo máximo de transporte pelo WhatsApp.',
+    indicacoes: [
+      'Check-up renal preventivo em cães e gatos, especialmente pacientes idosos',
+      'Investigação de infecção urinária, sangue na urina, dor ou aumento da frequência urinária',
+      'Pesquisa de cristais, sedimentos, cilindros e proteinúria',
+      'Acompanhamento de doença renal crônica e alterações endócrinas',
+    ],
+    equipamento:
+      'Análise físico-química multiparâmetro (11 e 14 parâmetros) associada à sedimentoscopia microscópica detalhada.',
+    paineis: [
+      'Urinálise (11 parâmetros)',
+      'Urinálise (14 parâmetros)',
+      'Exame físico, químico e sedimentoscopia',
+    ],
+    metaTitle: 'Urinálise Veterinária em Volta Redonda – RJ (11 e 14 parâmetros)',
+    metaDescription:
+      'Urinálise veterinária de 11 e 14 parâmetros em Volta Redonda com avaliação físico-química e sedimentoscopia para cães e gatos na BioPet.',
+    keywords: [
+      'urinálise veterinária Volta Redonda',
+      'exame de urina pet Volta Redonda',
+      'urinálise 14 parâmetros veterinária',
+      'exame renal cães gatos Volta Redonda',
+    ],
+    faqs: [
+      {
+        question: 'Qual a diferença entre Urinálise de 11 parâmetros e de 14 parâmetros?',
+        answer:
+          'Ambas avaliam os marcadores físico-químicos essenciais e a sedimentoscopia, mas a versão de 14 parâmetros amplia o rastreio urinário com parâmetros adicionais solicitados pelo médico veterinário para investigação renal mais detalhada.',
+      },
+      {
+        question: 'Como funciona a coleta de urina para a urinálise?',
+        answer:
+          'A amostra pode ser coletada por micção espontânea em frasco estéril recente ou por coleta assistida/guiada por ultrassom (cistocentese) quando solicitada pelo veterinário. Orientamos o melhor método pelo WhatsApp.',
       },
     ],
   },

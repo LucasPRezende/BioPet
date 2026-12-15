@@ -12,7 +12,7 @@ const font = Plus_Jakarta_Sans({
 const DEFAULT_TITLE =
   'BioPet | Laboratório Veterinário e Diagnóstico por Imagem em Volta Redonda – RJ'
 const DEFAULT_DESCRIPTION =
-  'Laboratório veterinário em Niterói, Volta Redonda – RJ. Ultrassonografia, Raio-X Digital, Análises Clínicas, Doppler, Elastografia, Hemogasometria e Testes Rápidos. Laudos em até 48h.'
+  'Laboratório veterinário em Volta Redonda – RJ. Ultrassonografia, Raio-X Digital, Análises Clínicas, PCR, Urinálise (11 e 14 parâmetros), Doppler, Elastografia, Hemogasometria e Testes Rápidos.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

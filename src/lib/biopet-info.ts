@@ -71,7 +71,7 @@ export const BIOPET_DIFFERENTIALS = [
     num: '03',
     title: 'Equipamentos de última geração',
     description:
-      'Hemogasometria, ultrassom com Doppler e Elastografia, raio-X digital e analisador bioquímico Mindray BS-200.',
+      'Hemogasometria, ultrassom com Doppler e Elastografia, raio-X digital, PCR molecular, urinálise de 11 e 14 parâmetros e analisador bioquímico Mindray BS-200.',
   },
   {
     num: '04',
@@ -144,6 +144,11 @@ export const BIOPET_FAQS: BiopetFaqItem[] = [
     question: 'Onde fica a BioPet e quais cidades da região são atendidas?',
     answer:
       'Estamos na Av. Sávio Cota de Almeida Gama, 137 – Niterói, Volta Redonda – RJ (CEP 27283-526), dentro da Clive. Atendemos tutores e clínicas parceiras de Volta Redonda, Barra Mansa, Pinheiral, Piraí, Barra do Piraí e Resende.',
+  },
+  {
+    question: 'Vocês realizam exames específicos que não estão listados no site?',
+    answer:
+      'Sim! Além de toda a nossa estrutura própria (imagem, análises clínicas, PCR, urinálise de 11 e 14 parâmetros, hemogasometria e testes rápidos), fazemos a coleta na BioPet e encaminhamos exames específicos para laboratórios parceiros de referência. Envie a foto do pedido pelo WhatsApp para organizarmos tudo em um só lugar.',
   },
 ]
 

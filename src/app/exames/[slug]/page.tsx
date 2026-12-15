@@ -202,6 +202,36 @@ export default function ExamePage({ params }: { params: { slug: string } }) {
           </div>
         </section>
 
+        {/* Exames e painéis disponíveis (quando aplicável, ex.: PCR e Urinálise) */}
+        {exame.paineis && exame.paineis.length > 0 && (
+          <section className="py-12 bg-white border-b border-slate-200">
+            <div className="max-w-6xl mx-auto px-5 space-y-5">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-widest text-[#8a6e36]">
+                  Cobertura do Exame
+                </span>
+                <h2 className="text-2xl font-extrabold text-[#19202d] mt-1">
+                  Exames e painéis disponíveis
+                </h2>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {exame.paineis.map((painel) => (
+                  <div
+                    key={painel}
+                    className="rounded-xl bg-[#faf8f3] border border-[#c4a35a]/35 px-4 py-3 text-sm font-semibold text-[#19202d] flex items-center gap-2.5"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-2 h-2 rounded-full bg-[#c4a35a] shrink-0"
+                    />
+                    <span>{painel}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Dúvidas específicas do exame */}
         <section className="py-14 bg-white border-y border-slate-200">
           <div className="max-w-4xl mx-auto px-5 space-y-8">

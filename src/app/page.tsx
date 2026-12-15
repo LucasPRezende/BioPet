@@ -111,6 +111,34 @@ export default function LandingPage() {
                 </article>
               ))}
             </div>
+
+            {/* Banner discreto de encaminhamento para laboratórios parceiros */}
+            <div className="mt-8 rounded-2xl bg-white border border-[#c4a35a]/40 p-6 sm:p-7 flex flex-col md:flex-row md:items-center md:justify-between gap-5 shadow-sm">
+              <div className="space-y-1.5 max-w-2xl">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-[#8a6e36]">
+                  Exames Específicos &amp; Laboratórios Parceiros
+                </span>
+                <h3 className="text-lg font-extrabold text-[#19202d]">
+                  Seu pedido inclui algum exame específico que não está listado?
+                </h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Fazemos a coleta na BioPet e encaminhamos para laboratórios parceiros de
+                  referência — assim você ou sua clínica resolvem todos os exames do pet em um só
+                  lugar.
+                </p>
+              </div>
+              <a
+                href={buildWhatsAppUrl(
+                  'Olá! Tenho um pedido de exame veterinário e gostaria de verificar se vocês realizam ou encaminham para laboratório parceiro.'
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#22c55e] hover:bg-[#16a34a] text-white text-sm font-bold shadow-sm transition"
+              >
+                <WaIcon size={17} />
+                Enviar pedido no WhatsApp
+              </a>
+            </div>
           </div>
         </section>
 
@@ -240,6 +268,34 @@ export default function LandingPage() {
                   </div>
                 </article>
               ))}
+            </div>
+
+            {/* Banner discreto de encaminhamento para laboratórios parceiros */}
+            <div className="mt-8 rounded-2xl bg-white border border-[#c4a35a]/40 p-6 sm:p-7 flex flex-col md:flex-row md:items-center md:justify-between gap-5 shadow-sm">
+              <div className="space-y-1.5 max-w-2xl">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-[#8a6e36]">
+                  Exames Específicos &amp; Laboratórios Parceiros
+                </span>
+                <h3 className="text-lg font-extrabold text-[#19202d]">
+                  Seu pedido inclui algum exame específico que não está listado?
+                </h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Fazemos a coleta na BioPet e encaminhamos para laboratórios parceiros de
+                  referência — assim você ou sua clínica resolvem todos os exames do pet em um só
+                  lugar.
+                </p>
+              </div>
+              <a
+                href={buildWhatsAppUrl(
+                  'Olá! Tenho um pedido de exame veterinário e gostaria de verificar se vocês realizam ou encaminham para laboratório parceiro.'
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#22c55e] hover:bg-[#16a34a] text-white text-sm font-bold shadow-sm transition"
+              >
+                <WaIcon size={17} />
+                Enviar pedido no WhatsApp
+              </a>
             </div>
           </div>
         </section>

@@ -11,9 +11,9 @@ import robots from '@/app/robots'
 import sitemap from '@/app/sitemap'
 
 describe('Catálogo de exames da Landing Page', () => {
-  it('contém os 7 exames reais com slugs únicos e campos obrigatórios preenchidos', () => {
-    expect(EXAMES_CATALOGO).toHaveLength(7)
-    expect(new Set(EXAME_SLUGS).size).toBe(7)
+  it('contém os 9 exames reais com slugs únicos e campos obrigatórios preenchidos', () => {
+    expect(EXAMES_CATALOGO).toHaveLength(9)
+    expect(new Set(EXAME_SLUGS).size).toBe(9)
 
     for (const exame of EXAMES_CATALOGO) {
       expect(exame.slug).toMatch(/^[a-z0-9-]+$/)
@@ -36,6 +36,23 @@ describe('Catálogo de exames da Landing Page', () => {
     expect(ultrassom?.preparo.toLowerCase()).toContain('água')
     expect(ultrassom?.preparo).not.toContain('6 a 8 horas')
     expect(getExameBySlug('exame-inexistente')).toBeUndefined()
+
+    const pcr = getExameBySlug('pcr-veterinario')
+    expect(pcr?.paineis).toHaveLength(13)
+    expect(pcr?.paineis).toEqual(
+      expect.arrayContaining([
+        'Mycoplasma felis',
+        'Cinomose',
+        'Painel Anemia Canina',
+        'Painel Hemoparasitas BioPet (Ehrlichia, Babesia, Anaplasma e Leishmaniose)',
+      ])
+    )
+    const pcrSerialized = JSON.stringify(pcr)
+    expect(pcrSerialized).not.toMatch(/360,00|550,00|780,00/)
+
+    const urinalise = getExameBySlug('urinalise-veterinaria')
+    expect(urinalise?.summary).toContain('11 parâmetros')
+    expect(urinalise?.summary).toContain('14 parâmetros')
   })
 
   it('monta URL do WhatsApp com ou sem mensagem pré-preenchida', () => {
@@ -47,7 +64,7 @@ describe('Catálogo de exames da Landing Page', () => {
 })
 
 describe('Dados estruturados Schema.org (JSON-LD)', () => {
-  it('gera LocalBusiness / VeterinaryCare com endereço, CEP, horário, Instagram e 7 ofertas', () => {
+  it('gera LocalBusiness / VeterinaryCare com endereço, CEP, horário, Instagram e 9 ofertas', () => {
     const schema = buildLocalBusinessJsonLd()
 
     expect(schema['@type']).toContain('VeterinaryCare')
@@ -67,16 +84,16 @@ describe('Dados estruturados Schema.org (JSON-LD)', () => {
     ])
 
     const offers = schema.hasOfferCatalog.itemListElement
-    expect(offers).toHaveLength(7)
+    expect(offers).toHaveLength(9)
     for (const offer of offers) {
       expect(offer.itemOffered.url).toMatch(/^https:\/\/biopetvet\.com\/exames\//)
     }
   })
 
-  it('gera FAQPage incluindo informações sobre a Clive e horário de funcionamento', () => {
+  it('gera FAQPage incluindo informações sobre a Clive, horário de funcionamento e laboratórios parceiros', () => {
     const faqSchema = buildFaqJsonLd(BIOPET_FAQS)
     expect(faqSchema['@type']).toBe('FAQPage')
-    expect(faqSchema.mainEntity.length).toBeGreaterThanOrEqual(6)
+    expect(faqSchema.mainEntity.length).toBeGreaterThanOrEqual(7)
 
     const allQuestions = faqSchema.mainEntity.map((q) => q.name.toLowerCase()).join(' | ')
     const allAnswers = faqSchema.mainEntity
@@ -88,6 +105,7 @@ describe('Dados estruturados Schema.org (JSON-LD)', () => {
     expect(allQuestions).toContain('horário')
     expect(allAnswers).toContain('9h às 16h')
     expect(allAnswers).toContain('finais de semana')
+    expect(allAnswers).toContain('laboratórios parceiros')
   })
 
   it('gera MedicalTest e BreadcrumbList válidos para página de exame', () => {
@@ -129,12 +147,12 @@ describe('SEO técnico do Next.js (robots e sitemap)', () => {
     expect(config.sitemap).toBe('https://biopetvet.com/sitemap.xml')
   })
 
-  it('sitemap inclui a home e todas as 7 rotas /exames/<slug>', () => {
+  it('sitemap inclui a home e todas as 9 rotas /exames/<slug>', () => {
     const entries = sitemap()
     const urls = entries.map((e) => e.url)
 
     expect(urls).toContain('https://biopetvet.com')
-    expect(entries).toHaveLength(8)
+    expect(entries).toHaveLength(10)
     for (const slug of EXAME_SLUGS) {
       expect(urls).toContain(`https://biopetvet.com/exames/${slug}`)
     }
