@@ -1,279 +1,461 @@
-/* eslint-disable @next/next/no-img-element */
 import Image from 'next/image'
 import Link from 'next/link'
-
-const WA_URL = 'https://wa.me/5524999999867'
+import {
+  BIOPET_DIFFERENTIALS,
+  BIOPET_FAQS,
+  BIOPET_INFO,
+  BIOPET_TEAM,
+  buildWhatsAppUrl,
+} from '@/lib/biopet-info'
+import { EXAMES_CATALOGO } from '@/lib/exames-catalogo'
+import { buildFaqJsonLd, buildLocalBusinessJsonLd } from '@/lib/seo-schema'
+import { FaqList } from '@/components/landing/FaqList'
+import { HeroExamSelector } from '@/components/landing/HeroExamSelector'
+import { SiteFooter } from '@/components/landing/SiteFooter'
+import { SiteHeader } from '@/components/landing/SiteHeader'
+import { InstagramIcon, WaIcon } from '@/components/landing/WaIcon'
 
 export default function LandingPage() {
+  const localBusinessSchema = buildLocalBusinessJsonLd()
+  const faqSchema = buildFaqJsonLd(BIOPET_FAQS)
+
   return (
-    <div className="lp-root" style={{ background: '#fff', color: '#19202d' }}>
-      <div className="gold-stripe" style={{ height: 6 }} />
+    <div className="min-h-screen bg-white text-[#19202d]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
 
-      {/* Nav */}
-      <nav className="top">
-        <div className="inner">
-          <div className="brand">
-            <div className="logo">
-              <Image src="/logo.png" alt="BioPet" fill style={{ objectFit: 'contain' }} />
+      <SiteHeader isHome />
+
+      <main>
+        {/* Hero Hub C */}
+        <section
+          className="relative overflow-hidden text-white"
+          style={{
+            background:
+              'radial-gradient(circle at 20% 0%, rgba(196,163,90,0.18) 0%, transparent 45%), radial-gradient(circle at 90% 100%, rgba(34,150,180,0.20) 0%, transparent 50%), linear-gradient(160deg, #19202d 0%, #14253a 60%, #0f2a3a 100%)',
+          }}
+        >
+          <div className="max-w-6xl mx-auto px-5 py-14 sm:py-20">
+            <HeroExamSelector exames={EXAMES_CATALOGO} />
+          </div>
+          <div className="gold-stripe h-1 opacity-60" />
+        </section>
+
+        {/* Catálogo de Exames (ligando às rotas dinâmicas /exames/[slug]) */}
+        <section id="servicos" className="py-16 sm:py-20 bg-[#f7f8fa]">
+          <div className="max-w-6xl mx-auto px-5">
+            <div className="text-center max-w-2xl mx-auto">
+              <span className="text-xs font-bold uppercase tracking-widest text-[#8a6e36]">
+                Diagnóstico Veterinário Completo
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#19202d] mt-2 tracking-tight">
+                Exames Realizados na BioPet
+              </h2>
+              <div className="gold-stripe w-14 h-1 rounded-full mx-auto mt-3" />
+              <p className="text-sm sm:text-base text-slate-600 mt-4 leading-relaxed">
+                Clique em qualquer exame para consultar indicações clínicas, orientações de preparo
+                e agendamento direto em Volta Redonda.
+              </p>
             </div>
-            <span>BioPet</span>
-          </div>
-          <a className="btn-wa" href={WA_URL} target="_blank" rel="noreferrer">
-            <WaIcon size={16} /> Fale conosco
-          </a>
-        </div>
-      </nav>
 
-      {/* Hero */}
-      <section className="hero" data-variant="C">
-        <div className="inner">
-          <div className="logo-big">
-            <Image src="/logo.png" alt="BioPet" fill style={{ objectFit: 'contain' }} />
-          </div>
-          <div>
-            <h1>BioPet</h1>
-            <p className="tag">Laboratório Veterinário de Análises Clínicas e Diagnóstico por Imagem</p>
-          </div>
-          <div className="rule gold-stripe" />
-          <p className="lede">
-            Cuidado especializado para o seu pet com tecnologia de ponta e profissionais dedicados.
-            Resultados precisos, atendimento humanizado.
-          </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-10">
+              {EXAMES_CATALOGO.map((exame) => (
+                <article
+                  key={exame.slug}
+                  className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition flex flex-col"
+                >
+                  <Link
+                    href={`/exames/${exame.slug}`}
+                    className={`relative w-full aspect-[4/3] overflow-hidden border-b border-slate-100 block ${
+                      exame.darkPhoto ? 'bg-black' : 'bg-slate-100'
+                    }`}
+                  >
+                    <Image
+                      src={exame.photo}
+                      alt={exame.photoAlt}
+                      fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 360px"
+                      className="object-cover"
+                    />
+                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 text-[#8a6e36] text-[11px] font-bold shadow-sm">
+                      {exame.badge}
+                    </span>
+                  </Link>
 
-          {/* Badges — visíveis no variant C */}
-          <div className="badges v-badges">
-            <span className="badge">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z" /></svg>
-              Desde 2014
-            </span>
-            <span className="badge">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-              Laudos em até 48h
-            </span>
-            <span className="badge">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
-              Equipe especializada
-            </span>
-          </div>
-
-          <a className="btn-wa lg" href={WA_URL} target="_blank" rel="noreferrer">
-            <WaIcon size={22} /> Agendar pelo WhatsApp
-          </a>
-        </div>
-        <div className="gold-stripe" style={{ height: 4, opacity: 0.5 }} />
-      </section>
-
-      {/* Serviços */}
-      <section id="servicos" className="block services">
-        <div className="wrap">
-          <div className="sec-title">
-            <h2>Nossos Serviços</h2>
-            <div className="underline gold-stripe" />
-          </div>
-          <div className="grid-services">
-            <ServiceCard photo="/servico-raiox.jpg" dark alt="Raio-X torácico de pet" title="Raio-X Digital">
-              Diagnóstico por imagem com equipamento digital de alta resolução. Avaliação óssea, torácica e abdominal com baixa exposição à radiação.
-            </ServiceCard>
-            <ServiceCard photo="/servico-ultrassom.jpg" alt="Exame de ultrassonografia veterinária" title="Ultrassonografia">
-              Exame em tempo real para avaliação de órgãos abdominais, gestação e cardiologia. <strong>Laudos em até 48h.</strong>
-            </ServiceCard>
-            <ServiceCard photo="/servico-analises.jpg" alt="Analisador bioquímico Mindray BS-200" title="Análises Clínicas">
-              Hemograma completo, bioquímicos, urinálise, parasitológicos e painéis específicos. Resultados precisos para diagnóstico e acompanhamento.
-            </ServiceCard>
-            <ServiceCard photo="/servico-hemogasometria.jpg" alt="Aparelho de hemogasometria" title="Hemogasometria">
-              Análise dos gases sanguíneos para avaliação do equilíbrio ácido-base, ventilação e oxigenação — essencial em emergências.
-            </ServiceCard>
-            <ServiceCard photo="/servico-doppler.jpg" alt="Aparelho de ultrassom com Doppler" title="Doppler">
-              Avaliação do fluxo sanguíneo em tempo real para diagnóstico de alterações cardíacas, vasculares e abdominais.
-            </ServiceCard>
-            <ServiceCard photo="/servico-elastografia.jpg" dark alt="Imagem de elastografia veterinária" title="Elastografia">
-              Avalia a rigidez dos tecidos internos de forma não invasiva, auxiliando no diagnóstico e acompanhamento de diversas doenças.
-            </ServiceCard>
-            <ServiceCard photo="/servico-testes-rapidos.jpg" alt="Testes rápidos veterinários por imunocromatografia" title="Testes Rápidos">
-              Detecção de FIV/FeLV, Cinomose, Giardia, Parvovirose, Leishmaniose, Leptospirose e doenças transmitidas por carrapato (Erliquiose, Anaplasmose, Borreliose, Dirofilariose). <strong>Resultado em minutos.</strong>
-            </ServiceCard>
-          </div>
-        </div>
-      </section>
-
-      {/* Diferenciais */}
-      <section id="diferenciais" className="block diff">
-        <div className="wrap">
-          <div className="sec-title">
-            <h2>Por que escolher a BioPet</h2>
-            <div className="underline gold-stripe" />
-          </div>
-          <p className="lead">
-            Somos uma clínica focada em diagnóstico veterinário, unindo tecnologia de ponta, agilidade
-            e uma equipe altamente especializada.
-          </p>
-          <div className="diff-grid">
-            <div className="diff-card">
-              <div className="num">01</div>
-              <h3>Foco em diagnóstico</h3>
-              <p>Não somos uma clínica geral. Toda nossa estrutura é dedicada à precisão e qualidade dos exames laboratoriais e por imagem.</p>
+                  <div className="p-6 flex flex-col gap-3 flex-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#8a6e36]">
+                      {exame.category}
+                    </span>
+                    <h3 className="text-lg font-extrabold text-[#19202d]">
+                      <Link href={`/exames/${exame.slug}`} className="hover:text-[#8a6e36] transition">
+                        {exame.title}
+                      </Link>
+                    </h3>
+                    <p className="text-sm text-slate-600 leading-relaxed flex-1">{exame.summary}</p>
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold">
+                      <Link
+                        href={`/exames/${exame.slug}`}
+                        className="text-[#8a6e36] hover:text-[#6b5328] transition"
+                      >
+                        Ver preparo e detalhes →
+                      </Link>
+                      <span className="text-slate-400 font-medium">{exame.prazo}</span>
+                    </div>
+                  </div>
+                </article>
+              ))}
             </div>
-            <div className="diff-card">
-              <div className="num">02</div>
-              <h3>Laudos em até 48h</h3>
-              <p>Resultados rápidos para o médico veterinário iniciar ou ajustar o tratamento sem perder tempo precioso.</p>
-            </div>
-            <div className="diff-card">
-              <div className="num">03</div>
-              <h3>Equipamentos de última geração</h3>
-              <p>Hemogasometria, ultrassom com Doppler e Elastografia, raio-X digital e analisador bioquímico Mindray BS-200.</p>
-            </div>
-            <div className="diff-card">
-              <div className="num">04</div>
-              <h3>Equipe especializada</h3>
-              <p>Profissionais com pós-graduações em Diagnóstico por Imagem, Patologia Clínica, Ortopedia e Neurologia — com atualização constante em centros de referência.</p>
-            </div>
-          </div>
-        </div>
-      </section>
 
-      {/* Equipe */}
-      <section id="equipe" className="block team">
-        <div className="wrap">
-          <div className="sec-title">
-            <h2>Nossa Equipe</h2>
-            <div className="underline gold-stripe" />
-          </div>
-          <p className="intro">
-            Na BioPet, contamos com uma equipe altamente qualificada, comprometida com a excelência no
-            diagnóstico e cuidado veterinário, aliando conhecimento técnico, atualização constante e
-            dedicação aos pacientes.
-          </p>
-          <div className="row">
-            <div className="person">
-              <div className="avatar">
-                <img src="/luciana.jpg" alt="Luciana Pereira de Brites" />
+            {/* Banner discreto de encaminhamento para laboratórios parceiros */}
+            <div className="mt-8 rounded-2xl bg-white border border-[#c4a35a]/40 p-6 sm:p-7 flex flex-col md:flex-row md:items-center md:justify-between gap-5 shadow-sm">
+              <div className="space-y-1.5 max-w-2xl">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-[#8a6e36]">
+                  Exames Específicos &amp; Laboratórios Parceiros
+                </span>
+                <h3 className="text-lg font-extrabold text-[#19202d]">
+                  Seu pedido inclui algum exame específico que não está listado?
+                </h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Fazemos a coleta na BioPet e encaminhamos para laboratórios parceiros de
+                  referência — assim você ou sua clínica resolvem todos os exames do pet em um só
+                  lugar.
+                </p>
               </div>
-              <h3>Luciana Pereira de Brites</h3>
-              <p className="role">Responsável Técnica e Proprietária<br />CRMV 12923</p>
-              <p className="bio-text">
-                Médica Veterinária e Zootecnista formada pela <strong>UFRRJ</strong>, com pós-graduação em
-                Diagnóstico por Imagem. Atua na área desde <strong>2014</strong>, com sólida experiência e
-                constante atualização profissional por meio de cursos realizados na NAUS e na USP de Pirassununga.
-              </p>
-              <p className="bio-text">Possui aprimoramento em citologia, hematologia e análises clínicas.</p>
-            </div>
-
-            <div className="person">
-              <div className="avatar">
-                <img src="/Lucas.jpg" alt="Lucas Orgal" />
-              </div>
-              <h3>Lucas Orgal</h3>
-              <p className="role">Especialista em Ortopedia<br />e Traumatologia</p>
-              <p className="bio-text">
-                Médico Veterinário formado pela <strong>Universidade Severino Sombra (2014)</strong>, especialista
-                em ortopedia e traumatologia. Possui aprimoramento em radiologia do aparelho locomotor e constante
-                atualização profissional por meio de cursos e aperfeiçoamentos.
-              </p>
-              <p className="bio-text">Atualmente, também é pós-graduando em Neurologia e Neurocirurgia.</p>
-            </div>
-
-            <div className="person">
-              <div className="avatar">
-                <img src="/Andreza.jpg" alt="Andreza Moreira de Souza" />
-              </div>
-              <h3>Andreza Moreira de Souza</h3>
-              <p className="role">Diagnóstico por Imagem<br />e Patologia Clínica</p>
-              <p className="bio-text">
-                Médica Veterinária formada pela <strong>UFRRJ (2021)</strong>, com pós-graduação em Diagnóstico
-                por Imagem e Endocrinologia Veterinária. Realizou cursos de atualização em ultrassonografia pela NAUS.
-              </p>
-              <p className="bio-text">
-                Atualmente é pós-graduanda em Patologia Clínica, com foco na integração diagnóstica e precisão
-                nos resultados laboratoriais.
-              </p>
+              <a
+                href={buildWhatsAppUrl(
+                  'Olá! Tenho um pedido de exame veterinário e gostaria de verificar se vocês realizam ou encaminham para laboratório parceiro.'
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#22c55e] hover:bg-[#16a34a] text-white text-sm font-bold shadow-sm transition"
+              >
+                <WaIcon size={17} />
+                Enviar pedido no WhatsApp
+              </a>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Contato */}
-      <section id="contato" className="block contact">
-        <div className="wrap">
-          <div className="sec-title">
-            <h2 className="light">Fale com a Gente</h2>
-            <div className="underline gold-stripe" />
-          </div>
-          <div className="row">
-            <div className="ccard">
-              <div className="ico">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" />
-                </svg>
-              </div>
-              <p className="label">Endereço</p>
-              <p className="ccard-body">Av. Sávio Cota de Almeida Gama, 137<br />Niterói, Volta Redonda – RJ</p>
-            </div>
-            <div className="ccard">
-              <div className="ico"><WaIcon size={22} /></div>
-              <p className="label">WhatsApp</p>
-              <p className="ccard-body">
-                <a className="green" href={WA_URL} target="_blank" rel="noreferrer">(24) 99999-9867</a>
+        {/* Diferenciais + Parceria com Clínicas */}
+        <section
+          id="parceria"
+          className="py-16 sm:py-20 bg-[#19202d] text-white relative overflow-hidden"
+        >
+          <div className="max-w-6xl mx-auto px-5 space-y-12">
+            <div className="text-center max-w-2xl mx-auto">
+              <span className="text-xs font-bold uppercase tracking-widest text-[#c4a35a]">
+                Diferenciais BioPet
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold mt-2 tracking-tight">
+                Por que escolher a BioPet
+              </h2>
+              <div className="gold-stripe w-14 h-1 rounded-full mx-auto mt-3" />
+              <p className="text-sm sm:text-base text-slate-300 mt-4 leading-relaxed">
+                Somos um centro focado em diagnóstico veterinário, unindo tecnologia de ponta,
+                agilidade nos laudos e uma equipe altamente especializada.
               </p>
             </div>
-            <div className="ccard">
-              <div className="ico">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" />
-                </svg>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {BIOPET_DIFFERENTIALS.map((item) => (
+                <div
+                  key={item.num}
+                  className="rounded-2xl bg-white/[0.04] border border-[#c4a35a]/25 p-6"
+                >
+                  <div className="text-3xl font-extrabold text-[#c4a35a] mb-3">{item.num}</div>
+                  <h3 className="text-base font-bold text-white mb-2">{item.title}</h3>
+                  <p className="text-sm text-slate-300 leading-relaxed">{item.description}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Bloco dedicado para Clínicas Parceiras (Clive + outras clínicas) */}
+            <div className="rounded-3xl bg-[#111820] border border-[#c4a35a]/35 p-7 sm:p-9 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <div className="lg:col-span-8 space-y-3">
+                <span className="text-xs font-bold uppercase tracking-widest text-[#c4a35a]">
+                  Parceria com Clínicas e Médicos Veterinários
+                </span>
+                <h3 className="text-xl sm:text-2xl font-extrabold text-white">
+                  Estrutura independente para apoiar sua clínica em todo o Sul Fluminense
+                </h3>
+                <p className="text-sm text-slate-300 leading-relaxed">
+                  Hoje atuamos dentro da <strong className="text-white">Clive</strong> (nossa
+                  clínica parceira em Niterói, Volta Redonda), mas trabalhamos com{' '}
+                  <strong className="text-white">portas abertas para parceria com qualquer clínica ou médico veterinário</strong>.
+                  Como não realizamos consultas clínicas nem internação, você encaminha seu
+                  paciente com segurança e acompanha os laudos em até 48h pelo portal.
+                </p>
               </div>
-              <p className="label">E-mail</p>
-              <p className="ccard-body">
-                <a className="gold" href="mailto:contato@biopetvet.com">contato@biopetvet.com</a>
-              </p>
+              <div className="lg:col-span-4 flex flex-col gap-3">
+                <a
+                  href={buildWhatsAppUrl(
+                    'Olá! Sou médico(a) veterinário(a) / clínica e gostaria de saber sobre parcerias com a BioPet.'
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#22c55e] hover:bg-[#16a34a] text-white text-sm font-bold transition"
+                >
+                  <WaIcon size={17} />
+                  Falar sobre parceria
+                </a>
+                <Link
+                  href="/acesso"
+                  className="inline-flex items-center justify-center px-5 py-3 rounded-xl border border-[#c4a35a]/45 text-[#e0c07a] hover:bg-[#c4a35a]/10 text-sm font-semibold transition"
+                >
+                  Acessar Portal de Laudos
+                </Link>
+              </div>
             </div>
           </div>
-          <div className="cta">
-            <a className="btn-wa lg" href={WA_URL} target="_blank" rel="noreferrer">
-              <WaIcon size={22} /> Agendar pelo WhatsApp
-            </a>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Footer */}
-      <footer className="lp-footer">
-        <div className="lp-div gold-stripe" />
-        © {new Date().getFullYear()} BioPet – Laboratório Veterinário de Análises Clínicas e Diagnóstico por Imagem.
-        Todos os direitos reservados.
-        <span style={{ margin: '0 12px', opacity: 0.3 }}>|</span>
-        <Link href="/acesso">Área restrita</Link>
-      </footer>
+        {/* Equipe */}
+        <section id="equipe" className="py-16 sm:py-20 bg-white">
+          <div className="max-w-6xl mx-auto px-5">
+            <div className="text-center max-w-2xl mx-auto">
+              <span className="text-xs font-bold uppercase tracking-widest text-[#8a6e36]">
+                Corpo Clínico Especializado
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#19202d] mt-2 tracking-tight">
+                Nossa Equipe
+              </h2>
+              <div className="gold-stripe w-14 h-1 rounded-full mx-auto mt-3" />
+              <p className="text-sm sm:text-base text-slate-600 mt-4 leading-relaxed">
+                Na BioPet, contamos com uma equipe altamente qualificada, comprometida com a
+                excelência no diagnóstico veterinário, atualização constante e cuidado aos
+                pacientes.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
+              {BIOPET_TEAM.map((person) => (
+                <article
+                  key={person.name}
+                  className="bg-[#f7f8fa] border border-slate-200 rounded-2xl p-7 text-center flex flex-col shadow-sm"
+                >
+                  <div className="relative w-36 h-36 rounded-full overflow-hidden mx-auto mb-5 border-[3px] border-[#c4a35a] bg-white shadow-md shrink-0">
+                    <Image
+                      src={person.photo}
+                      alt={person.photoAlt}
+                      fill
+                      sizes="288px"
+                      quality={95}
+                      className={`object-cover ${person.photoClassName ?? 'object-center'}`}
+                    />
+                  </div>
+                  <h3 className="text-lg font-extrabold text-[#19202d]">{person.name}</h3>
+                  <p className="mt-2 min-h-[2.4rem] flex flex-col justify-center text-[11px] font-bold uppercase tracking-wider text-[#8a6e36] leading-snug">
+                    <span>{person.roleLines[0]}</span>
+                    <span className="whitespace-nowrap">{person.roleLines[1]}</span>
+                  </p>
+                  <div className="w-10 h-0.5 bg-[#c4a35a]/50 rounded-full mx-auto my-4" />
+                  <p className="text-sm text-slate-600 leading-relaxed flex-1">{person.bio}</p>
+                  <div className="mt-5 pt-4 border-t border-slate-200/80 flex flex-wrap justify-center gap-1.5">
+                    {person.specialties.map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-[#19202d]"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {/* Banner discreto de encaminhamento para laboratórios parceiros */}
+            <div className="mt-8 rounded-2xl bg-white border border-[#c4a35a]/40 p-6 sm:p-7 flex flex-col md:flex-row md:items-center md:justify-between gap-5 shadow-sm">
+              <div className="space-y-1.5 max-w-2xl">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-[#8a6e36]">
+                  Exames Específicos &amp; Laboratórios Parceiros
+                </span>
+                <h3 className="text-lg font-extrabold text-[#19202d]">
+                  Seu pedido inclui algum exame específico que não está listado?
+                </h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Fazemos a coleta na BioPet e encaminhamos para laboratórios parceiros de
+                  referência — assim você ou sua clínica resolvem todos os exames do pet em um só
+                  lugar.
+                </p>
+              </div>
+              <a
+                href={buildWhatsAppUrl(
+                  'Olá! Tenho um pedido de exame veterinário e gostaria de verificar se vocês realizam ou encaminham para laboratório parceiro.'
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#22c55e] hover:bg-[#16a34a] text-white text-sm font-bold shadow-sm transition"
+              >
+                <WaIcon size={17} />
+                Enviar pedido no WhatsApp
+              </a>
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id="duvidas" className="py-16 sm:py-20 bg-[#faf8f3] border-y border-slate-200">
+          <div className="max-w-4xl mx-auto px-5">
+            <div className="text-center mb-10">
+              <span className="text-xs font-bold uppercase tracking-widest text-[#8a6e36]">
+                Informações para Tutores e Veterinários
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#19202d] mt-2 tracking-tight">
+                Perguntas Frequentes
+              </h2>
+              <div className="gold-stripe w-14 h-1 rounded-full mx-auto mt-3" />
+            </div>
+
+            <FaqList items={BIOPET_FAQS} />
+          </div>
+        </section>
+
+        {/* Contato & Localização */}
+        <section id="contato" className="py-16 sm:py-20 bg-[#19202d] text-white">
+          <div className="max-w-6xl mx-auto px-5 space-y-10">
+            <div className="text-center max-w-2xl mx-auto">
+              <span className="text-xs font-bold uppercase tracking-widest text-[#c4a35a]">
+                Atendimento em Volta Redonda – RJ
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold mt-2 tracking-tight">
+                Onde Estamos e Fale com a Gente
+              </h2>
+              <div className="gold-stripe w-14 h-1 rounded-full mx-auto mt-3" />
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+              <div className="lg:col-span-7 rounded-2xl bg-white/[0.04] border border-[#c4a35a]/25 p-6 sm:p-8 flex flex-col justify-between gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-sm">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-[#c4a35a]">
+                      Endereço
+                    </p>
+                    <p className="mt-1.5 text-slate-100 font-medium leading-relaxed">
+                      {BIOPET_INFO.street}
+                      <br />
+                      {BIOPET_INFO.neighborhood}, {BIOPET_INFO.city} – {BIOPET_INFO.state}
+                      <br />
+                      CEP {BIOPET_INFO.postalCode}
+                    </p>
+                    <p className="mt-1.5 text-xs text-slate-300">
+                      Funcionamento dentro da <strong className="text-white">Clive</strong>{' '}
+                      (clínica parceira).
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-[#c4a35a]">
+                      Horário de Atendimento
+                    </p>
+                    <p className="mt-1.5 text-slate-100 font-medium">{BIOPET_INFO.hoursStandard}</p>
+                    <p className="mt-1 text-xs text-slate-300 leading-relaxed">
+                      {BIOPET_INFO.hoursWeekend}.
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-[#c4a35a]">
+                      WhatsApp
+                    </p>
+                    <p className="mt-1.5">
+                      <a
+                        href={BIOPET_INFO.whatsappUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#4ade80] hover:text-[#86efac] font-bold text-base"
+                      >
+                        {BIOPET_INFO.phoneDisplay}
+                      </a>
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-[#c4a35a]">
+                      E-mail &amp; Instagram
+                    </p>
+                    <p className="mt-1.5">
+                      <a
+                        href={`mailto:${BIOPET_INFO.email}`}
+                        className="text-[#e0c07a] hover:underline block"
+                      >
+                        {BIOPET_INFO.email}
+                      </a>
+                    </p>
+                    <p className="mt-1">
+                      <a
+                        href={BIOPET_INFO.instagramUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 text-slate-200 hover:text-[#e0c07a] text-xs font-semibold"
+                      >
+                        <InstagramIcon size={14} />
+                        {BIOPET_INFO.instagramHandle}
+                      </a>
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-[#c4a35a] mb-2">
+                    Cidades Atendidas no Sul Fluminense
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {BIOPET_INFO.areaServed.map((city) => (
+                      <span
+                        key={city}
+                        className="px-3 py-1 rounded-full bg-white/10 text-xs font-medium text-slate-200"
+                      >
+                        {city}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-3 pt-1">
+                  <a
+                    href={buildWhatsAppUrl(
+                      'Olá! Gostaria de agendar um exame na BioPet em Volta Redonda.'
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#22c55e] hover:bg-[#16a34a] text-white text-sm font-bold shadow-lg transition"
+                  >
+                    <WaIcon size={18} />
+                    Agendar pelo WhatsApp
+                  </a>
+                  <a
+                    href={BIOPET_INFO.mapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl border border-[#c4a35a]/45 text-[#e0c07a] hover:bg-[#c4a35a]/10 text-sm font-semibold transition"
+                  >
+                    Abrir no Google Maps
+                  </a>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 rounded-2xl overflow-hidden border border-[#c4a35a]/25 bg-[#111820] min-h-[300px]">
+                <iframe
+                  title="Mapa da BioPet em Niterói, Volta Redonda – RJ"
+                  src={BIOPET_INFO.mapsEmbedUrl}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  className="w-full h-full min-h-[300px] border-0"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <SiteFooter />
     </div>
-  )
-}
-
-function ServiceCard({
-  photo, dark, alt, title, children,
-}: {
-  photo: string
-  dark?: boolean
-  alt: string
-  title: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="card">
-      <div className={`photo${dark ? ' dark' : ''}`}>
-        <img src={photo} alt={alt} />
-      </div>
-      <div className="card-body">
-        <h3>{title}</h3>
-        <p>{children}</p>
-      </div>
-    </div>
-  )
-}
-
-function WaIcon({ size = 18 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
-    </svg>
   )
 }
