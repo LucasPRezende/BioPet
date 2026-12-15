@@ -211,13 +211,14 @@ export default function LandingPage() {
                   key={person.name}
                   className="bg-[#f7f8fa] border border-slate-200 rounded-2xl p-7 text-center flex flex-col shadow-sm"
                 >
-                  <div className="relative w-36 h-36 rounded-full overflow-hidden mx-auto mb-5 border-[3px] border-[#c4a35a] shadow-md shrink-0">
+                  <div className="relative w-36 h-36 rounded-full overflow-hidden mx-auto mb-5 border-[3px] border-[#c4a35a] bg-white shadow-md shrink-0">
                     <Image
                       src={person.photo}
                       alt={person.photoAlt}
-                      width={144}
-                      height={144}
-                      className="object-cover w-full h-full"
+                      fill
+                      sizes="288px"
+                      quality={95}
+                      className={`object-cover ${person.photoPosition ?? 'object-top'}`}
                     />
                   </div>
                   <h3 className="text-lg font-extrabold text-[#19202d]">{person.name}</h3>

@@ -10,6 +10,7 @@ export interface BiopetTeamMember {
   role: string
   photo: string
   photoAlt: string
+  photoPosition?: string
   paragraphs: { text: string; highlight?: string }[]
   summary: string
 }
@@ -83,8 +84,9 @@ export const BIOPET_TEAM: BiopetTeamMember[] = [
   {
     name: 'Luciana Pereira de Brites',
     role: 'Responsável Técnica e Proprietária • CRMV-RJ 12923',
-    photo: '/luciana.jpg',
+    photo: '/equipe-luciana.jpg',
     photoAlt: 'Dra. Luciana Pereira de Brites, médica veterinária da BioPet em Volta Redonda',
+    photoPosition: 'object-center',
     summary:
       'Médica Veterinária e Zootecnista formada pela UFRRJ, com pós-graduação em Diagnóstico por Imagem. Atua na área desde 2014, com cursos na NAUS e USP de Pirassununga.',
     paragraphs: [
@@ -99,8 +101,9 @@ export const BIOPET_TEAM: BiopetTeamMember[] = [
   {
     name: 'Lucas Orgal',
     role: 'Especialista em Ortopedia e Traumatologia',
-    photo: '/Lucas.jpg',
+    photo: '/equipe-lucas.jpg',
     photoAlt: 'Dr. Lucas Orgal, especialista em ortopedia veterinária da BioPet',
+    photoPosition: 'object-center',
     summary:
       'Médico Veterinário formado pela Universidade Severino Sombra (2014), especialista em ortopedia e traumatologia e pós-graduando em Neurologia e Neurocirurgia.',
     paragraphs: [
@@ -117,6 +120,7 @@ export const BIOPET_TEAM: BiopetTeamMember[] = [
     role: 'Diagnóstico por Imagem e Patologia Clínica',
     photo: '/Andreza.jpg',
     photoAlt: 'Dra. Andreza Moreira de Souza, diagnóstico por imagem e patologia clínica da BioPet',
+    photoPosition: 'object-top',
     summary:
       'Médica Veterinária formada pela UFRRJ (2021), pós-graduada em Diagnóstico por Imagem e Endocrinologia Veterinária, pós-graduanda em Patologia Clínica.',
     paragraphs: [
