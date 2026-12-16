@@ -41,14 +41,14 @@ export default function LandingPage() {
               'radial-gradient(circle at 20% 0%, rgba(196,163,90,0.18) 0%, transparent 45%), radial-gradient(circle at 90% 100%, rgba(34,150,180,0.20) 0%, transparent 50%), linear-gradient(160deg, #19202d 0%, #14253a 60%, #0f2a3a 100%)',
           }}
         >
-          <div className="max-w-6xl mx-auto px-5 py-14 sm:py-20">
+          <div className="max-w-6xl mx-auto px-5 py-8 sm:py-16 lg:py-20">
             <HeroExamSelector exames={EXAMES_CATALOGO} />
           </div>
           <div className="gold-stripe h-1 opacity-60" />
         </section>
 
         {/* Catálogo de Exames (ligando às rotas dinâmicas /exames/[slug]) */}
-        <section id="servicos" className="py-16 sm:py-20 bg-[#f7f8fa]">
+        <section id="servicos" className="scroll-mt-20 py-14 sm:py-20 bg-[#f7f8fa]">
           <div className="max-w-6xl mx-auto px-5">
             <div className="text-center max-w-2xl mx-auto">
               <span className="text-xs font-bold uppercase tracking-widest text-[#8a6e36]">
@@ -145,7 +145,7 @@ export default function LandingPage() {
         {/* Diferenciais + Parceria com Clínicas */}
         <section
           id="parceria"
-          className="py-16 sm:py-20 bg-[#19202d] text-white relative overflow-hidden"
+          className="scroll-mt-20 py-14 sm:py-20 bg-[#19202d] text-white relative overflow-hidden"
         >
           <div className="max-w-6xl mx-auto px-5 space-y-12">
             <div className="text-center max-w-2xl mx-auto">
@@ -216,7 +216,7 @@ export default function LandingPage() {
         </section>
 
         {/* Equipe */}
-        <section id="equipe" className="py-16 sm:py-20 bg-white">
+        <section id="equipe" className="scroll-mt-20 py-14 sm:py-20 bg-white">
           <div className="max-w-6xl mx-auto px-5">
             <div className="text-center max-w-2xl mx-auto">
               <span className="text-xs font-bold uppercase tracking-widest text-[#8a6e36]">
@@ -301,7 +301,7 @@ export default function LandingPage() {
         </section>
 
         {/* FAQ */}
-        <section id="duvidas" className="py-16 sm:py-20 bg-[#faf8f3] border-y border-slate-200">
+        <section id="duvidas" className="scroll-mt-20 py-14 sm:py-20 bg-[#faf8f3] border-y border-slate-200">
           <div className="max-w-4xl mx-auto px-5">
             <div className="text-center mb-10">
               <span className="text-xs font-bold uppercase tracking-widest text-[#8a6e36]">
@@ -318,7 +318,7 @@ export default function LandingPage() {
         </section>
 
         {/* Contato & Localização */}
-        <section id="contato" className="py-16 sm:py-20 bg-[#19202d] text-white">
+        <section id="contato" className="scroll-mt-20 py-14 sm:py-20 bg-[#19202d] text-white">
           <div className="max-w-6xl mx-auto px-5 space-y-10">
             <div className="text-center max-w-2xl mx-auto">
               <span className="text-xs font-bold uppercase tracking-widest text-[#c4a35a]">
@@ -441,14 +441,58 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              <div className="lg:col-span-5 rounded-2xl overflow-hidden border border-[#c4a35a]/25 bg-[#111820] min-h-[300px]">
-                <iframe
-                  title="Mapa da BioPet em Niterói, Volta Redonda – RJ"
-                  src={BIOPET_INFO.mapsEmbedUrl}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                  className="w-full h-full min-h-[300px] border-0"
-                />
+              <div className="lg:col-span-5 rounded-2xl border border-[#c4a35a]/30 bg-[#111820] p-6 flex flex-col justify-between gap-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#c4a35a]/15 border border-[#c4a35a]/35 text-xs font-bold text-[#e0c07a]">
+                    ★ 5,0 no Google
+                  </span>
+                  <span className="text-xs font-medium text-slate-300">
+                    Niterói • Volta Redonda
+                  </span>
+                </div>
+
+                {/* Ilustração vetorial limpa de localização (sem depender de iframe bloqueado) */}
+                <div className="rounded-xl bg-[#19202d] border border-white/10 p-4 relative overflow-hidden">
+                  <svg
+                    viewBox="0 0 360 140"
+                    className="w-full h-32"
+                    fill="none"
+                    role="img"
+                    aria-label="Mapa ilustrativo da BioPet na Av. Sávio Cota de Almeida Gama, 137, Niterói, Volta Redonda"
+                  >
+                    <path d="M10 104 L350 42" stroke="#334155" strokeWidth="9" strokeLinecap="round" />
+                    <path d="M55 18 L185 128" stroke="#334155" strokeWidth="5.5" strokeLinecap="round" />
+                    <path d="M225 14 L315 124" stroke="#334155" strokeWidth="4.5" strokeLinecap="round" />
+                    <path
+                      d="M10 104 L350 42"
+                      stroke="#c4a35a"
+                      strokeOpacity="0.5"
+                      strokeWidth="1.5"
+                      strokeDasharray="6 5"
+                    />
+                    <circle cx="196" cy="69" r="24" fill="#c4a35a" fillOpacity="0.16" />
+                    <circle cx="196" cy="69" r="10" fill="#c4a35a" />
+                    <circle cx="196" cy="69" r="4" fill="#19202d" />
+                  </svg>
+                  <p className="text-center text-xs text-slate-300 mt-1">
+                    {BIOPET_INFO.street} • Dentro da Clive
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Fácil acesso no bairro Niterói, em Volta Redonda. Veja fotos, avaliações 5,0 ★ e
+                    trace a rota direta pelo Google Maps.
+                  </p>
+                  <a
+                    href={BIOPET_INFO.mapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#c4a35a] hover:bg-[#e0c07a] text-[#19202d] text-sm font-bold transition"
+                  >
+                    Abrir rota e ficha no Google Maps
+                  </a>
+                </div>
               </div>
             </div>
           </div>
