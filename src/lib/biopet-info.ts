@@ -28,8 +28,8 @@ export const BIOPET_INFO = {
   locationNote:
     'Localizada dentro da Clive (clínica parceira), atendendo tutores e clínicas parceiras de toda a região',
   geo: {
-    latitude: -22.496406,
-    longitude: -44.093638,
+    latitude: -22.4964456,
+    longitude: -44.0936729,
   },
   phoneDisplay: '(24) 99999-9867',
   phoneSchema: '+55-24-99999-9867',
@@ -39,7 +39,7 @@ export const BIOPET_INFO = {
   instagramUrl: 'https://www.instagram.com/biopet_examesvet/',
   instagramHandle: '@biopet_examesvet',
   mapsUrl:
-    'https://www.google.com/maps/search/?api=1&query=Av.+S%C3%A1vio+Cota+de+Almeida+Gama,+137+-+Niter%C3%B3i,+Volta+Redonda+-+RJ,+27283-526',
+    'https://www.google.com/maps/place/BIOPET+:+Laborat%C3%B3rio+Veterin%C3%A1rio+de+An%C3%A1lises+Cl%C3%ADnicas+e+Diagn%C3%B3stico+Por+Imagem+(MV+Luciana+Pereira+de+Brites)/@-22.4964456,-44.0936729,17z/data=!4m15!1m8!3m7!1s0x9ebd55cccd4689:0x6aacce1bd5b96efc!2sAv.+S%C3%A1vio+Cota+de+Almeida+Gama,+137+-+Niter%C3%B3i,+Volta+Redonda+-+RJ,+27283-526!3b1!8m2!3d-22.4964456!4d-44.0936729!16s%2Fg%2F11c5jjtkkl!3m5!1s0x9ebd82499af507:0x1642b55f28deef1d!8m2!3d-22.4964456!4d-44.0936729!16s%2Fg%2F11pzrqw01s',
   mapsEmbedUrl:
     'https://maps.google.com/maps?q=Av.+S%C3%A1vio+Cota+de+Almeida+Gama,+137,+Niter%C3%B3i,+Volta+Redonda,+RJ,+27283-526&t=&z=16&ie=UTF8&iwloc=&output=embed',
   hoursStandard: 'Segunda a sexta, das 9h às 16h',

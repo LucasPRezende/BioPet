@@ -18,9 +18,9 @@ export function HeroExamSelector({ exames }: { exames: ExameItem[] }) {
   )
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
       {/* Coluna esquerda: proposta de valor + chips de exame */}
-      <div className="lg:col-span-7 space-y-6 text-left">
+      <div className="lg:col-span-7 space-y-4 sm:space-y-6 text-left">
         <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#c4a35a]/15 border border-[#c4a35a]/35 text-[#e0c07a] text-xs font-semibold">
           <span>Niterói, Volta Redonda – RJ</span>
           <span aria-hidden="true" className="opacity-50">•</span>
@@ -39,14 +39,17 @@ export function HeroExamSelector({ exames }: { exames: ExameItem[] }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-[#e0c07a]">
+          <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-[#e0c07a]">
             Desde 2014
           </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-[#e0c07a]">
+          <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-[#e0c07a]">
             Laudos em até 48h
           </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-[#e0c07a]">
-            Seg–Sex 9h às 16h • Finais de semana sob disponibilidade
+          <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-[#e0c07a]">
+            Seg–Sex 9h às 16h
+          </span>
+          <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-[#e0c07a]">
+            Fins de semana sob agenda
           </span>
         </div>
 
@@ -54,7 +57,7 @@ export function HeroExamSelector({ exames }: { exames: ExameItem[] }) {
           <p className="text-xs font-bold uppercase tracking-wider text-[#c4a35a]">
             Qual exame seu pet precisa? Selecione para ver preparo e agendar:
           </p>
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Seleção rápida de exames">
+          <div className="flex flex-wrap gap-1.5 sm:gap-2" role="tablist" aria-label="Seleção rápida de exames">
             {exames.map((exame) => {
               const active = exame.slug === selected.slug
               return (
@@ -64,7 +67,7 @@ export function HeroExamSelector({ exames }: { exames: ExameItem[] }) {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSelectedSlug(exame.slug)}
-                  className={`px-3.5 py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
                     active
                       ? 'bg-[#c4a35a] text-[#19202d] shadow-md'
                       : 'bg-white/10 text-slate-200 hover:bg-white/20 border border-white/10'
@@ -87,6 +90,7 @@ export function HeroExamSelector({ exames }: { exames: ExameItem[] }) {
             }`}
           >
             <Image
+              key={selected.slug}
               src={selected.photo}
               alt={selected.photoAlt}
               fill
