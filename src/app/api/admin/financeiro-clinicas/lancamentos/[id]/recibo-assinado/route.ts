@@ -12,7 +12,8 @@ const MSG_DUPLICADO = 'Esse arquivo já foi anexado em outro lançamento.'
 // POST (multipart: arquivo, assinado_por) — anexa a foto/PDF do recibo de
 // dinheiro assinado pela clínica. O lançamento sai de "aguardando" e passa a
 // contar no saldo.
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const auth = await exigirAdmin(request)
   if (!auth.ok) return auth.resposta
 

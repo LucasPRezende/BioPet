@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic'
 
 // GET — comprovante de um pagamento da PRÓPRIA clínica (portal), inline.
 // Lançamento de outra clínica responde 404 (não revela que existe).
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
+export async function GET(_request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const token = (await cookies()).get(CLINICA_COOKIE_NAME)?.value
   if (!token) return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 })
   const sessao = await parseClinicaSession(token)

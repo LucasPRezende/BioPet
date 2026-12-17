@@ -38,7 +38,8 @@ function contaDoFechamento(conta: Conta, c: ContaExtrato, lancamentos: Pick<Lanc
 
 // GET ?mes=YYYY-MM (padrão: mês corrente) — PDF do fechamento do mês para a
 // clínica conferir e assinar (repasse, comissões e, se houver, aluguel).
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const auth = await exigirAdmin(request)
   if (!auth.ok) return auth.resposta
 
@@ -80,7 +81,8 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 
 // POST (multipart: mes, arquivo, assinado_por, observacao?) — guarda o
 // fechamento do mês assinado pela clínica.
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const auth = await exigirAdmin(request)
   if (!auth.ok) return auth.resposta
 

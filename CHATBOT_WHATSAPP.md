@@ -1,7 +1,7 @@
 # Chatbot de marcação de exames via WhatsApp — Especificação / Plano
 
 > Documento de partida para implementar o bot de agendamento por WhatsApp.
-> Sistema: Next.js 14 (App Router) self-hosted em VPS (não Vercel). Banco: Supabase (Postgres).
+> Sistema: Next.js 15 (App Router, React 19, Node 22) self-hosted em VPS (não Vercel). Banco: Supabase (Postgres).
 > Evolution API para WhatsApp. Status: **o agente ainda NÃO está em uso.**
 
 ---
