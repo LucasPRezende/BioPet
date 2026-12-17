@@ -6,7 +6,8 @@ import { exigirAdmin, idDoParametro, texto } from '../../../_auth'
 // Não apaga: marca removido_em/removido_por (o arquivo fica no disco) e
 // acrescenta o motivo à observação (a tabela não tem coluna de motivo).
 // Depois disso dá para anexar outro fechamento no mesmo mês.
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const auth = await exigirAdmin(request)
   if (!auth.ok) return auth.resposta
 

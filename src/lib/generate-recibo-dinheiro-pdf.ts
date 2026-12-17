@@ -1,7 +1,7 @@
 import 'server-only'
 import fs from 'fs'
 import path from 'path'
-import { launchBrowser, configureSafePdfPage } from './chromium'
+import { launchBrowser, configureSafePdfPage, setPdfContent } from './chromium'
 import { valorPorExtenso } from './generate-recibo-pdf'
 
 // Recibo de pagamento em dinheiro do Financeiro das clínicas.
@@ -195,7 +195,7 @@ export async function gerarReciboDinheiroPDF(d: ReciboDinheiroData): Promise<Buf
   try {
     const page = await browser.newPage()
     await configureSafePdfPage(page)
-    await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30_000 })
+    await setPdfContent(page, html)
     const pdf = await page.pdf({
       format:          'A4',
       printBackground: true,

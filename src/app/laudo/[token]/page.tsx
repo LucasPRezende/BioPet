@@ -4,7 +4,8 @@ import Image from 'next/image'
 import { supabase } from '@/lib/supabase'
 import { hasAnyValidSession } from '@/lib/auth-multi'
 
-export default async function LaudoPage({ params }: { params: { token: string } }) {
+export default async function LaudoPage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   // Página restrita a usuários logados — o cliente final recebe o PDF direto.
   const cookieStore = await cookies()
   const autorizado = await hasAnyValidSession(n => cookieStore.get(n)?.value)

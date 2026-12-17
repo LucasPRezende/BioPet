@@ -2,7 +2,7 @@ import 'server-only'
 import fs from 'fs'
 import path from 'path'
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
-import { launchBrowser, configureSafePdfPage } from './chromium'
+import { launchBrowser, configureSafePdfPage, setPdfContent } from './chromium'
 import { sanitizeLaudoHtml } from './sanitize-laudo-html'
 
 export interface LaudoFormData {
@@ -65,7 +65,7 @@ export async function generateLaudoPDF(
     const page = await browser.newPage()
     await configureSafePdfPage(page)
     await page.setViewport({ width: 1240, height: 1754, deviceScaleFactor: 2 })
-    await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30_000 })
+    await setPdfContent(page, html)
     bodyPdfBytes = await page.pdf({
       format:          'A4',
       printBackground: true,

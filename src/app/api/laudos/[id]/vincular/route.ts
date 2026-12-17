@@ -11,10 +11,8 @@ async function requireAdmin(request: NextRequest) {
 }
 
 // GET — agendamentos candidatos para vincular (mesmo pet do laudo)
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string } },
-) {
+export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!(await requireAdmin(request))) {
     return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 })
   }
@@ -81,10 +79,8 @@ export async function GET(
 }
 
 // PATCH — vincula o laudo ao agendamento informado
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: { id: string } },
-) {
+export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!(await requireAdmin(request))) {
     return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 })
   }

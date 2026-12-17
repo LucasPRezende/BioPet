@@ -12,10 +12,8 @@ async function requireAdmin(request: NextRequest) {
   return session
 }
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: { id: string } },
-) {
+export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const adminSession = await requireAdmin(request)
   if (!adminSession) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 })
 

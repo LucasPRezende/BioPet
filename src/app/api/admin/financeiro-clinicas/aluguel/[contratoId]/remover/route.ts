@@ -4,7 +4,8 @@ import { exigirAdmin, idDoParametro } from '../../../_auth'
 
 // POST — remove um contrato de aluguel (não apaga: marca removido_em; os
 // meses dele saem da conta e o contrato anterior volta a valer).
-export async function POST(request: NextRequest, { params }: { params: { contratoId: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ contratoId: string }> }) {
+  const params = await props.params;
   const auth = await exigirAdmin(request)
   if (!auth.ok) return auth.resposta
 

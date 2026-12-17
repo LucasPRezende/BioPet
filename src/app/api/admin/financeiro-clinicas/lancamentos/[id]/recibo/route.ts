@@ -10,7 +10,8 @@ const NOME_BIOPET = 'BioPet Medicina Veterinária'
 
 // GET — PDF do recibo de um pagamento em dinheiro, para imprimir e a clínica
 // assinar (aguardando ou já confirmado; cancelado não tem recibo).
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const auth = await exigirAdmin(request)
   if (!auth.ok) return auth.resposta
 

@@ -1,5 +1,5 @@
 import 'server-only'
-import { launchBrowser, configureSafePdfPage } from './chromium'
+import { launchBrowser, configureSafePdfPage, setPdfContent } from './chromium'
 import {
   escHtml,
   formatarBRL,
@@ -260,7 +260,7 @@ export async function gerarFechamentoClinicaPDF(d: FechamentoClinicaData): Promi
   try {
     const page = await browser.newPage()
     await configureSafePdfPage(page)
-    await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30_000 })
+    await setPdfContent(page, html)
     const pdf = await page.pdf({
       format:              'A4',
       printBackground:     true,

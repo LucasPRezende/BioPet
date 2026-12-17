@@ -4,7 +4,8 @@ import { exigirAdmin, idDoParametro } from '../../../_auth'
 import { lerComprovante, mimeDoNome } from '@/lib/financeiro-clinicas/arquivos'
 
 // GET — arquivo do comprovante (PIX ou recibo assinado), inline.
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const auth = await exigirAdmin(request)
   if (!auth.ok) return auth.resposta
 
