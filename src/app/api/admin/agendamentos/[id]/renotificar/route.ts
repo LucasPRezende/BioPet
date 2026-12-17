@@ -18,10 +18,8 @@ function formatDT(isoStr: string): string {
   return `${DIAS_PT[d.getDay()]}, ${dd}/${mm} às ${hh}h${min}`
 }
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { id: string } },
-) {
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const cookie = request.cookies.get(SESSION_COOKIE_NAME)?.value
   if (!cookie) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 })
   const session = await parseSystemSession(cookie)

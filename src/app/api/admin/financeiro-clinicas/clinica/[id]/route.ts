@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic'
 // GET — financeiro completo de uma clínica: saldo e extrato de cada conta no
 // período (?inicio=YYYY-MM-DD&fim=YYYY-MM-DD; padrão: mês corrente),
 // lançamentos e fechamentos.
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const auth = await exigirAdmin(request)
   if (!auth.ok) return auth.resposta
 

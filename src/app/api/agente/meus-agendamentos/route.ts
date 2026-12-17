@@ -72,7 +72,7 @@ export async function GET(request: NextRequest) {
   const [{ data: rows, error }, { data: recentesRows, error: recentesError }] = await Promise.all([
     supabase
       .from('agendamentos')
-      .select('id, tipo_exame, data_hora, status, valor, forma_pagamento, pets(nome)')
+      .select('id, tipo_exame, data_hora, status, valor, forma_pagamento, status_pagamento, pets(nome)')
       .eq('tutor_id', tutor.id)
       .in('status', STATUS_MEUS_AGENDAMENTOS)
       .gt('data_hora', limiteInferior)
@@ -101,8 +101,14 @@ export async function GET(request: NextRequest) {
     data_hora:       ag.data_hora,
     data_formatada:  formatDataHora(ag.data_hora),
     status:          ag.status,
+    // "agendado" = a BioPet JÁ confirmou o horário; "pendente" = pedido ainda
+    // aguardando confirmação. A IA dizia "ainda não confirmado" para agendamento
+    // já confirmado e pago (caso real: Danielle, 17/11/2026).
+    confirmado:      ag.status === 'agendado',
     valor:           ag.valor,
     forma_pagamento: ag.forma_pagamento,
+    status_pagamento: ag.status_pagamento ?? null,
+    pago:            ag.status_pagamento === 'pago',
     ja_comecou:      jaComecou(ag.data_hora, agora),
   }))
 

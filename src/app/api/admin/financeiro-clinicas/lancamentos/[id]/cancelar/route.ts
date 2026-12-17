@@ -6,7 +6,8 @@ import { sincronizarBaixas } from '@/lib/financeiro-clinicas/dados'
 
 // POST — cancela um lançamento (não apaga: fica no histórico, fora do saldo).
 // JSON { motivo }. Em repasse/comissão, desfaz a baixa que ele tinha dado.
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const auth = await exigirAdmin(request)
   if (!auth.ok) return auth.resposta
 

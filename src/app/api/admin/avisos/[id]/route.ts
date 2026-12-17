@@ -4,10 +4,8 @@ import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 
 // Tirar um aviso da agenda. Qualquer admin pode tirar (inclusive o de outra).
 // Não apaga: grava quem tirou e quando.
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } },
-) {
+export async function DELETE(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const cookie = request.cookies.get(SESSION_COOKIE_NAME)?.value
   if (!cookie) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 })
   const session = await parseSystemSession(cookie)

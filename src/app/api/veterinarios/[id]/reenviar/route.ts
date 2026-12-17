@@ -3,10 +3,8 @@ import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import { sendVetInvite } from '@/lib/evolution'
 
-export async function POST(
-  _request: NextRequest,
-  { params }: { params: { id: string } },
-) {
+export async function POST(_request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const cookie = _request.cookies.get(SESSION_COOKIE_NAME)?.value
   if (!cookie || !(await parseSystemSession(cookie))) {
     return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 })

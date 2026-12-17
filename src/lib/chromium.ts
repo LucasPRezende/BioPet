@@ -80,6 +80,30 @@ export async function configureSafePdfPage(page: Page | SafePdfPageLike): Promis
   )
 }
 
+export interface PdfContentPageLike {
+  setContent: (html: string, opts: { waitUntil: 'load'; timeout: number }) => Promise<unknown>
+  waitForNetworkIdle: (opts: { idleTime: number; timeout: number }) => Promise<unknown>
+  evaluate: (fn: () => unknown) => Promise<unknown>
+}
+
+/**
+ * Carrega o HTML do PDF e espera a rede parar (fontes do Google) e as fontes ficarem prontas.
+ * O puppeteer-core 25+ tirou o `waitUntil: 'networkidle0'` do setContent; este é o equivalente:
+ * 'load' + 500 ms sem requisições. Se a rede não parar no prazo, segue e gera o PDF mesmo assim
+ * (fonte de fallback é melhor que laudo sem PDF).
+ */
+export async function setPdfContent(page: PdfContentPageLike, html: string, timeout = 30_000): Promise<void> {
+  await page.setContent(html, { waitUntil: 'load', timeout })
+  try {
+    await page.waitForNetworkIdle({ idleTime: 500, timeout })
+  } catch {
+    // rede lenta ou bloqueada: gera com o que já carregou
+  }
+  await page
+    .evaluate(() => (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready)
+    .catch(() => {})
+}
+
 function findLocalChrome(): string | null {
   const paths = process.platform === 'win32' ? WIN_CHROME_PATHS : LINUX_CHROME_PATHS
   return paths.find(p => fs.existsSync(p)) ?? null

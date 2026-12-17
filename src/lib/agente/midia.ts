@@ -65,11 +65,13 @@ export async function lerImagemEncaminhamento(
     'PRIMEIRO classifique o documento numa única linha inicial, exatamente no formato "TIPO: X", ' +
     'onde X é um de: ENCAMINHAMENTO (pedido/solicitação de exame feito por veterinário), ' +
     'COMPROVANTE (comprovante ou recibo de pagamento — Pix, transferência bancária, cartão), ' +
+    'RESULTADO (resultado ou laudo de exame que o pet JÁ FEZ — hemograma, bioquímica, laudo de ultrassom ou de outro exame, geralmente com valores, referências ou achados; NÃO é um pedido de exame), ' +
     'OUTRO (qualquer outra coisa, ex.: foto do pet, print de conversa, documento pessoal). ' +
     'DEPOIS da linha TIPO:\n' +
     '- Se ENCAMINHAMENTO, extraia, em português e de forma objetiva: ' +
     '1) exame(s)/procedimento(s) solicitado(s); 2) nome do pet, se houver; ' +
     '3) espécie, se houver; 4) veterinário solicitante, se houver; 5) qualquer observação relevante.\n' +
+    '- Se RESULTADO, diga em uma linha qual exame é e de qual pet (ex.: "Hemograma do pet Anakin"), sem interpretar os valores.\n' +
     '- Se COMPROVANTE ou OUTRO, descreva brevemente em uma linha o que é (não precisa detalhar valores nem julgar autenticidade).\n' +
     'Não invente dados que não estão no arquivo.' +
     (legenda ? `\n\nLegenda enviada pelo tutor: "${legenda}"` : '')

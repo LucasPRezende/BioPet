@@ -54,11 +54,18 @@ Três **contas** por clínica, separadas, que **nunca se compensam** (decisão d
 ## Arquivos em disco
 
 Comprovantes, recibos assinados e fechamentos assinados ficam em `COMPROVANTES_STORAGE_DIR` (padrão
-`<app>/storage/comprovantes`), com nome `uuid.ext`. Na VPS, configure como os laudos
-(`docs/BACKUP_E_RECUPERACAO.md`): `COMPROVANTES_STORAGE_DIR=/var/lib/biopet/comprovantes` no `.env.local`
-de PRD e DEV (pasta própria de cada ambiente), dono `biopet`, `chmod 750`, e **inclua a pasta no backup
-off-site** junto com `/var/lib/biopet/laudos`. Sem isso o comprovante é a única prova do pagamento e
-não tem cópia.
+`<app>/storage/comprovantes`), com nome `uuid.ext`. Na VPS cada ambiente tem a sua pasta fora do
+diretório do código, configurada no `.env.local`:
+
+| Ambiente | `COMPROVANTES_STORAGE_DIR` |
+|---|---|
+| PRD | `/var/lib/biopet/comprovantes` |
+| DEV | `/var/lib/biopet-dev/comprovantes` |
+
+Dono `root` (é o usuário do PM2), `chmod 750`. **Ainda não há backup off-site na VPS** (nem dos
+laudos, que seguem em `/var/www/biopet/storage/laudos`): o plano de `docs/BACKUP_E_RECUPERACAO.md`
+não foi aplicado. Enquanto isso, o comprovante é a única prova do pagamento e não tem cópia: quando o
+backup for montado, incluir `/var/lib/biopet/comprovantes`.
 
 ## Fora por enquanto
 

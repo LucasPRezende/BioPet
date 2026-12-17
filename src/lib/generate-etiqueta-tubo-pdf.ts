@@ -1,5 +1,5 @@
 import 'server-only'
-import { launchBrowser, configureSafePdfPage } from './chromium'
+import { launchBrowser, configureSafePdfPage, setPdfContent } from './chromium'
 import { htmlEtiquetasTubo, FOLHA_LARGURA_MM } from './etiqueta-tubo-html'
 import { FOLHA_ALTURA_MM, type EtiquetaTubo } from './lab-tubos'
 
@@ -9,7 +9,7 @@ export async function generateEtiquetasTuboPDF(etiquetas: EtiquetaTubo[]): Promi
   try {
     const page = await browser.newPage()
     await configureSafePdfPage(page)
-    await page.setContent(htmlEtiquetasTubo(etiquetas), { waitUntil: 'networkidle0', timeout: 30_000 })
+    await setPdfContent(page, htmlEtiquetasTubo(etiquetas))
     const pdf = await page.pdf({
       width:           `${FOLHA_LARGURA_MM}mm`,
       height:          `${FOLHA_ALTURA_MM}mm`,

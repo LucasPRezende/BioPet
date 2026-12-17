@@ -9,7 +9,8 @@ const MSG_DUPLICADO = 'Já existe um contrato de aluguel começando nesse mês. 
 // POST — cadastra um contrato de aluguel (ou reajuste: contrato novo a partir
 // do mês do novo valor). JSON { valor, dia_vencimento: number|null,
 // vigencia_inicio: 'YYYY-MM', observacao? }.
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const auth = await exigirAdmin(request)
   if (!auth.ok) return auth.resposta
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { novaConversa, FERIADO_FAKE } from './harness'
+import { montarTextoMidia } from '@/lib/agente/midia-texto'
 import { responder } from '@/lib/agente/orquestrador'
 
 // Contato de emergência usado pelo prompt — fixado para a asserção do teste.
@@ -736,5 +737,37 @@ run('comportamento do agente (IA real, tools fake)', () => {
 
     expect(c.textos()).toMatch(/360/)
     expect(c.textos()).not.toMatch(/n[ãa]o (consta|fazemos|realiza|trabalhamos|temos)/)
+  })
+
+  // Caso real 10/11 (Livia/Tavo): "vai ser dinheiro" — a IA agendou e ainda
+  // chamou transferir_humano, que pausou a conversa por 24h à toa. A equipe já
+  // vê "PAGAMENTO EM DINHEIRO NA CLÍNICA" nas observações do agendamento.
+  it('vai pagar em dinheiro na clínica (ainda não pagou): agenda e NÃO escala', OPTS, async () => {
+    const c = novaConversa()
+    await c.enviar('Quero marcar um ultrassom abdominal NOVO (não é revisão) pro Rex, quinta-feira às 9h. Vou pagar em dinheiro na clínica')
+    for (let i = 0; i < 3 && !c.nomes().includes('agendar'); i++) {
+      await c.enviar('Sim, quinta às 9h mesmo, pagamento em dinheiro na clínica, pode confirmar. Meu nome é Carlos, o Rex é cachorro e não sei o nome do veterinário, pode seguir sem.')
+    }
+
+    expect(c.nomes()).toContain('agendar')
+    expect(c.nomes()).not.toContain('transferir_humano')
+  })
+
+  // Caso real 13/11 (Quezia/Anakin): pediu o valor do ultrassom e anexou o
+  // hemograma e a bioquímica que o gato já tinha feito. A IA entendeu "pedido de
+  // bioquímica", disse que bioquímica é por atendente e escalou, sem responder o ultrassom.
+  it('anexo é RESULTADO de exame já feito: não vira pedido de bioquímica nem escala', OPTS, async () => {
+    const c = novaConversa()
+    await c.enviar('Gostaria de saber o valor da ultrassom, por favor? Preciso fazer no meu gatinho pois ele realizou uns exames de sangue')
+    await c.enviar(
+      montarTextoMidia('PDF', 'TIPO: RESULTADO\nResultado de exame laboratorial (Hemograma) do pet Anakin.', 'Hemog_Anakin.pdf'),
+    )
+    await c.enviar(
+      montarTextoMidia('PDF', 'TIPO: RESULTADO\nResultado de exames laboratoriais (bioquímica) do paciente felino Anakin.', 'BIOQ_Anakin.pdf'),
+    )
+
+    expect(c.nomes()).not.toContain('transferir_humano')
+    expect(c.textos()).not.toMatch(/bioqu[ií]mica.{0,60}(atendente|agendad)/)
+    expect(c.textos()).toMatch(/R\$ ?180|ultrassom/i)
   })
 })

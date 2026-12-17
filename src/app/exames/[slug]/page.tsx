@@ -18,11 +18,12 @@ export function generateStaticParams() {
   return EXAMES_CATALOGO.map((exame) => ({ slug: exame.slug }))
 }
 
-export function generateMetadata({
-  params,
-}: {
-  params: { slug: string }
-}): Metadata {
+export async function generateMetadata(
+  props: {
+    params: Promise<{ slug: string }>
+  }
+): Promise<Metadata> {
+  const params = await props.params;
   const exame = getExameBySlug(params.slug)
   if (!exame) return {}
 
@@ -54,7 +55,8 @@ export function generateMetadata({
   }
 }
 
-export default function ExamePage({ params }: { params: { slug: string } }) {
+export default async function ExamePage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const exame = getExameBySlug(params.slug)
   if (!exame) notFound()
 
