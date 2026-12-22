@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { verifyAgentKey } from '@/lib/agent-auth'
 import { sendWhatsAppDocument } from '@/lib/evolution'
+import { mensagemLaudoCliente } from '@/lib/laudo-mensagem'
 import { readPdf } from '@/lib/pdf-storage'
 import { normalizeTelefone } from '@/lib/telefone'
 
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
     telNorm,
     buffer.toString('base64'),
     fileName,
-    `Aqui está o laudo do *${laudo.nome_pet ?? 'seu pet'}* 🐾`,
+    mensagemLaudoCliente(laudo.nome_pet),
   )
 
   if (!ok) return NextResponse.json({ error: 'Falha ao enviar o PDF.' }, { status: 502 })

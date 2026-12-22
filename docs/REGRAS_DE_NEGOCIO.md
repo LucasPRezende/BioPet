@@ -132,6 +132,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 8.5 | Alerta "exames sem laudo": exame que passou há mais de **2 dias úteis** e não tem laudo (inclui `agendado`, para pegar falta não registrada). Ficam de fora: laudo dispensado e revisão sem laudo pedido. Também alerta laudo sem agendamento vinculado. | `dashboard/alertas` | ⬜ |
 | 8.6 | PDF do laudo é acessado por token público. | `pdf/[token]` | ⬜ |
 | 8.7 | Hemograma (URIT-5160), bioquímica (Mindray), hemogasometria e PCR (PDF Bioguard lido pelo Gemini) têm importadores próprios. | `mindray-parser`, `parse-gasometria-pdf` | ⬜ |
+| 8.8 | O PDF enviado ao tutor (painel ou IA) vai com o aviso de que a BioPet só realiza exames e emite laudos, e que a interpretação é com a clínica e o veterinário responsável. O veterinário recebe texto curto, sem o aviso. | `laudo-mensagem` | ✅ |
 
 ## Etapa 9 — Comissões e repasses
 

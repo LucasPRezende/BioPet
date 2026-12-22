@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import { sendWhatsAppDocument } from '@/lib/evolution'
 import { readPdf } from '@/lib/pdf-storage'
+import { mensagemLaudoCliente } from '@/lib/laudo-mensagem'
 
 function randomDelay() {
   const ms = Math.floor(Math.random() * 6000) + 4000 // 4–10 segundos
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       laudo.telefone,
       pdfBase64,
       fileName,
-      `Olá! O laudo do *${laudo.nome_pet}* está pronto. Segue o PDF.`,
+      mensagemLaudoCliente(laudo.nome_pet),
     )
   }
 
