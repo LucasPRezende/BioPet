@@ -667,6 +667,32 @@ export async function reconciliarLinkPagamento(
 }
 
 /**
+ * Cancelou ou faltou: encerra a cobrança em aberto para o tutor não pagar um
+ * exame que não vai acontecer. Só limpa o link gravado se o MP confirmou — se
+ * falhar, o id fica para nova tentativa e o webhook trata um pagamento que
+ * ainda assim entre. Nunca derruba o cancelamento.
+ */
+export async function encerrarLinkPagamento(agendamentoId: number): Promise<void> {
+  try {
+    const { data: ag } = await supabase
+      .from('agendamentos')
+      .select('mp_preference_id, mp_payment_id')
+      .eq('id', agendamentoId)
+      .single()
+    if (!ag?.mp_preference_id) return
+    // PIX já pago: o id guardado é o do próprio pagamento, não há o que encerrar.
+    if (ag.mp_preference_id === ag.mp_payment_id) return
+    if (await expirarPreferenciaMp(ag.mp_preference_id)) {
+      await supabase.from('agendamentos')
+        .update({ mp_preference_id: null, mp_init_point: null })
+        .eq('id', agendamentoId)
+    }
+  } catch (err) {
+    console.error('[encerrarLink] falha:', err instanceof Error ? err.message : err)
+  }
+}
+
+/**
  * Compara dois timestamps naive de agendamento até o minuto (`YYYY-MM-DDTHH:MM`),
  * ignorando variações de segundos (`:00` vs ausente) para saber se houve remarcação real.
  */

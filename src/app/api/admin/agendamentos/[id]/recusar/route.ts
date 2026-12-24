@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import { sendWhatsAppText } from '@/lib/evolution'
+import { encerrarLinkPagamento } from '@/lib/agendamento-helpers'
 import { normalizeTelefone } from '@/lib/telefone'
 
 const DIAS_PT = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado']
@@ -54,6 +55,8 @@ export async function POST(
     .eq('id', agId)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+  await encerrarLinkPagamento(agId)
 
   // WhatsApp para a clínica
   const clinicaObj = Array.isArray(ag.clinicas) ? ag.clinicas[0] : ag.clinicas as { nome: string; telefone: string | null } | null

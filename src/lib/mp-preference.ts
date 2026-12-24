@@ -3,19 +3,36 @@ import { supabase } from './supabase'
 
 const client = new MercadoPagoConfig({ accessToken: (process.env.MP_ACCESS_TOKEN ?? '').trim() })
 
-/** Expira uma preferência de pagamento no Mercado Pago (o link para de funcionar). */
-export async function expirarPreferenciaMp(preferenceId: string): Promise<void> {
+/**
+ * Encerra uma cobrança em aberto no Mercado Pago (o tutor não consegue mais pagar).
+ * `agendamentos.mp_preference_id` guarda duas coisas: a preferência do link de
+ * cartão ou, no PIX, o id numérico do pagamento gerado — cada uma encerra de um
+ * jeito. Nunca lança erro; devolve se o MP confirmou.
+ */
+export async function expirarPreferenciaMp(preferenceId: string): Promise<boolean> {
+  const ehPix = /^\d+$/.test(preferenceId)
   try {
-    await fetch(`https://api.mercadopago.com/checkout/preferences/${preferenceId}`, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${(process.env.MP_ACCESS_TOKEN ?? '').trim()}`,
-        'Content-Type': 'application/json',
+    const res = await fetch(
+      ehPix
+        ? `https://api.mercadopago.com/v1/payments/${preferenceId}`
+        : `https://api.mercadopago.com/checkout/preferences/${preferenceId}`,
+      {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${(process.env.MP_ACCESS_TOKEN ?? '').trim()}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(ehPix
+          ? { status: 'cancelled' }
+          : { expires: true, expiration_date_to: new Date(Date.now() - 1000).toISOString() }),
+        signal: AbortSignal.timeout(8000),
       },
-      body: JSON.stringify({ expires: true, expiration_date_to: new Date(Date.now() - 1000).toISOString() }),
-    })
+    )
+    if (!res.ok) console.warn(`[mp] cobrança ${preferenceId} não foi encerrada: HTTP ${res.status}`)
+    return res.ok
   } catch (err) {
-    console.warn('[mp] falha ao expirar preferência:', err instanceof Error ? err.message : err)
+    console.warn('[mp] falha ao encerrar cobrança:', err instanceof Error ? err.message : err)
+    return false
   }
 }
 
@@ -25,11 +42,14 @@ export async function gerarPreferenciaMp(agendamentoId: number): Promise<{
 }> {
   const { data: ag } = await supabase
     .from('agendamentos')
-    .select('id, tipo_exame, valor, forma_pagamento, status_pagamento, pets(nome)')
+    .select('id, status, tipo_exame, valor, forma_pagamento, status_pagamento, pets(nome)')
     .eq('id', agendamentoId)
     .single()
 
   if (!ag) throw new Error('Agendamento não encontrado')
+  if (ag.status === 'cancelado' || ag.status === 'faltou') {
+    throw new Error('Agendamento cancelado ou com falta — não é possível gerar link de pagamento.')
+  }
   if (ag.status_pagamento === 'pago') {
     throw new Error('Agendamento já está pago — não é possível gerar link de pagamento.')
   }

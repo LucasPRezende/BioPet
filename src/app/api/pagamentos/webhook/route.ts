@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
         // Busca dados do agendamento para notificação e WhatsApp
         const { data: ag } = await supabase
           .from('agendamentos')
-          .select('tipo_exame, valor, tutores(nome, telefone), pets(nome), agendamento_exames(valor)')
+          .select('status, tipo_exame, valor, tutores(nome, telefone), pets(nome), agendamento_exames(valor)')
           .eq('id', agendamentoId)
           .single()
 
@@ -107,10 +107,14 @@ export async function POST(request: NextRequest) {
           ? (ag.pets[0] as { nome: string })?.nome
           : ((ag?.pets ?? null) as { nome: string } | null)?.nome
 
+        // Rede de segurança: pagou um exame que já tinha sido cancelado (link aberto
+        // no celular, corrida). O dinheiro entrou, então vira estorno pendente.
+        const encerrado = ag?.status === 'cancelado' || ag?.status === 'faltou'
+
         const { data: claimed, error: updateError } = await supabase
           .from('agendamentos')
           .update({
-            status_pagamento:  'pago',
+            status_pagamento:  encerrado ? 'estorno_pendente' : 'pago',
             mp_payment_id:     String(payment.id),
             pago_em:           new Date().toISOString(),
             // O MP só confirma pagamento feito pelo link — reflete isso mesmo que o
@@ -134,7 +138,9 @@ export async function POST(request: NextRequest) {
         const ehPix = (payment.payment_method_id ?? '').toLowerCase() === 'pix'
         const labelMeio = ehPix ? 'Pagamento PIX confirmado' : 'Pagamento confirmado'
 
-        const mensagemNotif = divergente
+        const mensagemNotif = encerrado
+          ? `${labelMeio} via Mercado Pago em agendamento ${ag?.status === 'faltou' ? 'com falta' : 'cancelado'} — devolver R$${valorPago.toFixed(2)} ao tutor.`
+          : divergente
           ? `${labelMeio} via Mercado Pago — ATENÇÃO: valor pago (R$${valorPago.toFixed(2)}) menor que o esperado (R$${valorEsperado.toFixed(2)}). Conferir.`
           : `${labelMeio} via Mercado Pago`
 
@@ -144,7 +150,7 @@ export async function POST(request: NextRequest) {
           nome_tutor:       nomeTutor,
           mensagem_cliente: mensagemNotif,
           visualizado:      false,
-          motivo:           divergente ? 'pagamento_divergente' : 'pagamento_confirmado',
+          motivo:           encerrado ? 'pagamento_cancelado' : divergente ? 'pagamento_divergente' : 'pagamento_confirmado',
           telefone:         '',
         })
 
@@ -152,10 +158,29 @@ export async function POST(request: NextRequest) {
           console.error(`[webhook/mp] erro ao inserir notificação:`, notifError.message)
         }
 
+        if (encerrado) {
+          const admins = [process.env.ADMIN_WHATSAPP_1, process.env.ADMIN_WHATSAPP_2].filter(Boolean) as string[]
+          await Promise.all(admins.map(num => sendWhatsAppText(num, [
+            `⚠️ Pagamento recebido em agendamento encerrado`,
+            `Agendamento #${agendamentoId} (${ag?.status === 'faltou' ? 'falta' : 'cancelado'})`,
+            `Tutor: ${nomeTutor ?? 'Desconhecido'}`,
+            `Pet: ${petNome ?? '—'}`,
+            `Valor: R$${valorPago.toFixed(2)}`,
+            `Ficou como estorno pendente na Agenda.`,
+          ].join('\n')).catch(e => console.error('[webhook/mp] erro ao avisar equipe:', e))))
+        }
+
         if (tutor?.telefone) {
           const digits = tutor.telefone.replace(/\D/g, '')
           const tel    = normalizeTelefone(digits)
-          const msg = [
+          const msg = encerrado ? [
+            `Recebemos seu pagamento, mas este agendamento não está mais ativo:`,
+            ``,
+            `🐾 Pet: ${petNome ?? '—'}`,
+            `💉 ${ag?.tipo_exame ?? '—'}`,
+            ``,
+            `Nossa equipe vai falar com você sobre a devolução. 🐾`,
+          ].join('\n') : [
             `✅ ${labelMeio}!`,
             ``,
             `🐾 Pet: ${petNome ?? '—'}`,

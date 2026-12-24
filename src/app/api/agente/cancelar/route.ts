@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { verifyAgentKey } from '@/lib/agent-auth'
+import { encerrarLinkPagamento } from '@/lib/agendamento-helpers'
 import { normalizeTelefone } from '@/lib/telefone'
 
 export async function PATCH(request: NextRequest) {
@@ -70,6 +71,8 @@ export async function PATCH(request: NextRequest) {
     .eq('id', id)
 
   if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 })
+
+  await encerrarLinkPagamento(id)
 
   // Pega dados do tutor do agendamento
   const tutor = Array.isArray(atual.tutores) ? atual.tutores[0] : atual.tutores as { telefone: string; nome: string } | null

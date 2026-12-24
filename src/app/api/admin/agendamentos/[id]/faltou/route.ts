@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import { sendWhatsAppText } from '@/lib/evolution'
+import { encerrarLinkPagamento } from '@/lib/agendamento-helpers'
 import { normalizeTelefone } from '@/lib/telefone'
 
 const DIAS_PT = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado']
@@ -53,6 +54,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     .eq('id', agId)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+  await encerrarLinkPagamento(agId)
 
   // A revisão gratuita é de mão única: se este agendamento É a revisão, a falta
   // consome o direito (já foi a chance usada). Se é o exame ORIGINAL, só perde o

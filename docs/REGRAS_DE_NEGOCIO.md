@@ -105,6 +105,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 6.8 | Confirmação manual (só `a_receber`): tutor → `pago`; clínica → `pago_clinica` + repasse confirmado; vira entrega presencial e expira o link do cartão. | `confirmar-pagamento` | 🆕 |
 | 6.9 | Cancelamento ou falta com pagamento já feito → `estorno_pendente`; gratuito nunca gera estorno. | `faltou`, `agente/cancelar`, `clinica/agendamentos/[id]` | 🆕 (falta, clínica) |
 | 6.10 | No dev o Mercado Pago é sandbox: o PIX não é pagável. | memória | — |
+| 6.11 | Cancelar, recusar ou marcar falta **encerra a cobrança em aberto** no Mercado Pago (link de cartão e PIX já gerado) e não deixa gerar nem reenviar link. Se ainda assim entrar um pagamento, ele vira `estorno_pendente`, a equipe é avisada no WhatsApp e o tutor não recebe "agendamento garantido". | `encerrarLinkPagamento`, `pagamentos/webhook` | 🆕 |
 
 ## Etapa 7 — Falta e revisão
 

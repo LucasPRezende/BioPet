@@ -31,10 +31,13 @@ export async function POST(request: NextRequest) {
 
   const { data: ag } = await supabase
     .from('agendamentos')
-    .select('mp_init_point, valor, status_pagamento, tipo_exame, data_hora, duracao_minutos, tutores(nome, telefone), pets(nome)')
+    .select('status, mp_init_point, valor, status_pagamento, tipo_exame, data_hora, duracao_minutos, tutores(nome, telefone), pets(nome)')
     .eq('id', Number(agendamento_id))
     .single()
 
+  if (ag?.status === 'cancelado' || ag?.status === 'faltou') {
+    return NextResponse.json({ error: 'Agendamento cancelado ou com falta — não é possível cobrar.' }, { status: 400 })
+  }
   if (ag?.status_pagamento === 'pago') {
     return NextResponse.json({ error: 'Agendamento já está pago — não é possível reenviar link de pagamento.' }, { status: 400 })
   }

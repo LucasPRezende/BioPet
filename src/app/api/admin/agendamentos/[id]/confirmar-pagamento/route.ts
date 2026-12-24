@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
+import { expirarPreferenciaMp } from '@/lib/mp-preference'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 
 export async function POST(
@@ -47,20 +48,9 @@ export async function POST(
     entrega_pagamento: 'presencial',
   }
 
-  // Expira preferência MP para que o link de cartão pare de funcionar
+  // Encerra a cobrança em aberto (link de cartão ou PIX já gerado)
   if (ag.mp_preference_id) {
-    try {
-      await fetch(`https://api.mercadopago.com/checkout/preferences/${ag.mp_preference_id}`, {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${(process.env.MP_ACCESS_TOKEN ?? '').trim()}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ expires: true, expiration_date_to: new Date(Date.now() - 1000).toISOString() }),
-      })
-    } catch (err) {
-      console.warn('[confirmar-pagamento] falha ao expirar preferência MP:', err)
-    }
+    await expirarPreferenciaMp(ag.mp_preference_id)
     updatePayload.mp_preference_id = null
     updatePayload.mp_init_point    = null
   }
