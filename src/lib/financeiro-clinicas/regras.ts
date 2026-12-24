@@ -9,6 +9,8 @@
 //   comissao → BioPet deve à clínica (comissão quando a BioPet recebeu direto)
 //   aluguel  → BioPet deve à clínica (contrato cadastrado; só algumas clínicas)
 
+import type { AnexoExtra } from './anexos'
+
 export type Conta = 'repasse' | 'comissao' | 'aluguel'
 export type TipoLancamento = 'pagamento' | 'pagamento_anterior' | 'saldo_inicial' | 'desconto'
 export type FormaPagamento = 'pix' | 'dinheiro'
@@ -52,6 +54,8 @@ export interface Lancamento {
   grupo_id?:           string | null
   /** Valor total do PIX dividido. */
   grupo_total?:        number | null
+  /** Anexos extras (16.18); num PIX dividido, iguais em todas as linhas. */
+  anexos?:             AnexoExtra[] | null
 }
 
 /** Algo devido numa conta: um exame, um mês de aluguel ou o saldo inicial. */

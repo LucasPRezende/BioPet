@@ -7,6 +7,7 @@
 // consultas já filtram no banco e o mesmo filtro é refeito aqui em JS.
 
 import 'server-only'
+import { anexosAtivos, type AnexoExtra } from './anexos'
 import { supabase } from '@/lib/supabase'
 import { comissaoClinicaDevida, itensComissaoClinica, type AgendamentoItensComissao } from '@/lib/comissao-exame'
 import {
@@ -39,6 +40,7 @@ export interface LancamentoView extends LancamentoRow {
   cancelado_por_nome: string | null
   confirmado_por_nome: string | null
   tem_comprovante:    boolean
+  anexos:             AnexoExtra[]
 }
 
 export interface FechamentoView {
@@ -267,7 +269,7 @@ const SELECT_AG_COMISSAO = `${SELECT_AG_BASE},
 export const SELECT_LANCAMENTO = `
   id, clinica_id, conta, tipo, valor, data, forma, status, comprovante_arquivo, comprovante_mime,
   comprovante_sha256, pix_id_transacao, assinado_por, leitura_ia, observacao, criado_por, criado_em,
-  confirmado_em, confirmado_por, cancelado_em, cancelado_por, cancelado_motivo, grupo_id, grupo_total`
+  confirmado_em, confirmado_por, cancelado_em, cancelado_por, cancelado_motivo, grupo_id, grupo_total, anexos`
 
 /** Agendamentos que podem ser repasse devido (de uma clínica ou de todas). */
 export async function carregarAgendamentosRepasse(clinicaId?: number): Promise<AgendamentoFinanceiro[]> {
@@ -338,6 +340,7 @@ export function lancamentoView(l: LancamentoRow, nomes: Map<number, string>): La
     cancelado_por_nome:  l.cancelado_por ? nomes.get(l.cancelado_por) ?? null : null,
     confirmado_por_nome: l.confirmado_por ? nomes.get(l.confirmado_por) ?? null : null,
     tem_comprovante:     !!l.comprovante_arquivo,
+    anexos:              anexosAtivos(l.anexos),
   }
 }
 

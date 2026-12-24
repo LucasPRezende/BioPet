@@ -36,7 +36,7 @@ function lanc(p: Partial<LancamentoView> = {}): LancamentoView {
     comprovante_mime: 'application/pdf', comprovante_sha256: 'abc', pix_id_transacao: null, assinado_por: null,
     leitura_ia: null, criado_por: 1, criado_em: '2026-12-10T12:00:00Z', confirmado_em: null, confirmado_por: null,
     cancelado_por: null, cancelado_motivo: null, criado_por_nome: 'Usuária Teste', cancelado_por_nome: null,
-    confirmado_por_nome: null, tem_comprovante: true,
+    confirmado_por_nome: null, tem_comprovante: true, anexos: [],
     ...p,
   }
 }
@@ -324,12 +324,25 @@ describe('lançamentos: situação e ações', () => {
   })
 
   it('recibo e "anexar assinado" só em dinheiro; anexar só aguardando; cancelado não tem ação', () => {
-    expect(acoesDoLancamento(lanc())).toEqual({ verComprovante: true, imprimirRecibo: false, anexarAssinado: false, cancelar: true })
+    expect(acoesDoLancamento(lanc())).toEqual({ verComprovante: true, imprimirRecibo: false, anexarAssinado: false, anexarExtra: true, cancelar: true })
     const din = lanc({ forma: 'dinheiro', status: 'aguardando_assinatura', tem_comprovante: false, comprovante_arquivo: null })
-    expect(acoesDoLancamento(din)).toEqual({ verComprovante: false, imprimirRecibo: true, anexarAssinado: true, cancelar: true })
+    expect(acoesDoLancamento(din)).toEqual({ verComprovante: false, imprimirRecibo: true, anexarAssinado: true, anexarExtra: true, cancelar: true })
     expect(acoesDoLancamento({ ...din, status: 'confirmado' }).anexarAssinado).toBe(false)
     expect(acoesDoLancamento({ ...din, cancelado_em: '2026-12-11T00:00:00Z' }))
-      .toEqual({ verComprovante: false, imprimirRecibo: false, anexarAssinado: false, cancelar: false })
+      .toEqual({ verComprovante: false, imprimirRecibo: false, anexarAssinado: false, anexarExtra: false, cancelar: false })
+  })
+
+  it('lista mostra o anexo extra com link e se é interno; no cancelado dá para abrir, mas não remover', () => {
+    const anexos = [{ arquivo: 'c.jpg', mime: 'image/jpeg', descricao: 'Conta combinada', para_clinica: false, criado_em: '2026-12-24T14:00:00Z', criado_por: 1 }]
+    const render = (p: object) => renderToStaticMarkup(createElement(ListaLancamentos, { itens: [lanc({ id: 9, anexos, ...p })], onAtualizado: () => {} }))
+    const ativo = render({})
+    expect(ativo).toContain('/lancamentos/9/anexos?arquivo=c.jpg')
+    expect(ativo).toMatch(/Conta combinada<\/a> · interno/)
+    expect(ativo).toContain('remover')
+    const cancelado = render({ cancelado_em: '2026-12-24T15:00:00Z' })
+    expect(cancelado).toContain('Conta combinada')
+    expect(cancelado).not.toMatch(/remover|Anexo extra/)
+    expect(render({ tipo: 'desconto', forma: null, observacao: 'Sabonete' })).not.toContain('Conta combinada')
   })
 
   it('lista mostra "Anexar recibo assinado" só no dinheiro aguardando e risca o cancelado', () => {

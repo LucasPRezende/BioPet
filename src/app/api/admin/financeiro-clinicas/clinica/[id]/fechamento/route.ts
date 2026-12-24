@@ -3,11 +3,12 @@ import { supabase } from '@/lib/supabase'
 import { arquivoDo, ehDuplicidade, exigirAdmin, idDoParametro, texto } from '../../../_auth'
 import { NOME_CONTA, SENTIDO_CONTA, mesValido, type Conta } from '@/lib/financeiro-clinicas/regras'
 import {
-  apagarComprovante, mimeDoArquivo, salvarComprovante, sha256, validarArquivoComprovante,
+  apagarComprovante, lerComprovante, mimeDoArquivo, mimeDoNome, salvarComprovante, sha256, validarArquivoComprovante,
 } from '@/lib/financeiro-clinicas/arquivos'
 import {
   carregarFinanceiroClinica, hojeBrasilia, periodoDoMes, type ContaExtrato,
 } from '@/lib/financeiro-clinicas/dados'
+import { numerarPagamentos, type PagamentoNumerado } from '@/lib/financeiro-clinicas/pagamentos-numerados'
 import { extratoParaClinica, type LancamentoDescricao } from '@/lib/financeiro-clinicas/portal'
 import {
   gerarFechamentoClinicaPDF, type FechamentoClinicaData, type FechamentoContaData,
@@ -22,21 +23,32 @@ const SENTIDO_TEXTO = {
 } as const
 
 // O PDF vai para a clínica assinar: descrições sem a observação interna
-// (mesma regra do portal, 16.15).
-function contaDoFechamento(conta: Conta, c: ContaExtrato, lancamentos: LancamentoDescricao[]): FechamentoContaData {
+// (mesma regra do portal, 16.15) e sem os lançamentos cancelados, que só
+// confundem quem vai assinar (16.17). Cada pagamento leva o número dele.
+function contaDoFechamento(
+  conta: Conta, c: ContaExtrato, lancamentos: LancamentoDescricao[], pagamentos: PagamentoNumerado[],
+): FechamentoContaData {
+  const doLancamento = new Map(pagamentos.flatMap(p => p.lancamentoIds.map(id => [id, p] as const)))
   const extrato = extratoParaClinica(c.extrato, lancamentos)
   return {
     conta,
     titulo: NOME_CONTA[conta],
     sentido: SENTIDO_TEXTO[SENTIDO_CONTA[conta]],
     saldoAnterior: extrato.saldoAnterior,
-    linhas: extrato.linhas.map(l => ({ data: l.data, descricao: l.descricao, tipo: l.tipo, valor: l.valor, saldo: l.saldo })),
+    linhas: extrato.linhas.flatMap(l => {
+      if (l.tipo === 'cancelado') return []
+      const pagamento = l.lancamento_id != null ? doLancamento.get(l.lancamento_id) : undefined
+      // "Pagamento" + "PIX nº 3", sem repetir a palavra PIX
+      const descricao = pagamento?.forma === 'pix' && !l.descricao.startsWith('Desconto') ? 'Pagamento' : l.descricao
+      return [{ data: l.data, descricao, tipo: l.tipo, valor: l.valor, saldo: l.saldo, ...(pagamento ? { pagamento } : {}) }]
+    }),
     saldoFinal: extrato.saldoFinal,
   }
 }
 
 // GET ?mes=YYYY-MM (padrão: mês corrente) — PDF do fechamento do mês para a
 // clínica conferir e assinar (repasse, comissões e, se houver, aluguel).
+// Com ?comprovantes=1, leva junto o quadro dos pagamentos e os comprovantes.
 export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const auth = await exigirAdmin(request)
@@ -47,17 +59,19 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
 
   const hoje = hojeBrasilia()
   const mes = request.nextUrl.searchParams.get('mes') || hoje.slice(0, 7)
+  const comComprovantes = request.nextUrl.searchParams.get('comprovantes') === '1'
   if (!mesValido(mes) || mes > hoje.slice(0, 7)) return NextResponse.json({ error: 'Mês inválido.' }, { status: 400 })
 
   try {
     const fin = await carregarFinanceiroClinica(clinicaId, hoje, periodoDoMes(mes))
     if (!fin) return NextResponse.json({ error: 'Clínica não encontrada.' }, { status: 404 })
 
+    const pagamentos = numerarPagamentos(fin.lancamentos, periodoDoMes(mes))
     const contas: FechamentoContaData[] = [
-      contaDoFechamento('repasse', fin.contas.repasse, fin.lancamentos),
-      contaDoFechamento('comissao', fin.contas.comissao, fin.lancamentos),
+      contaDoFechamento('repasse', fin.contas.repasse, fin.lancamentos, pagamentos),
+      contaDoFechamento('comissao', fin.contas.comissao, fin.lancamentos, pagamentos),
     ]
-    if (fin.contas.aluguel) contas.push(contaDoFechamento('aluguel', fin.contas.aluguel, fin.lancamentos))
+    if (fin.contas.aluguel) contas.push(contaDoFechamento('aluguel', fin.contas.aluguel, fin.lancamentos, pagamentos))
 
     const dados: FechamentoClinicaData = {
       clinica_nome: fin.clinica.nome,
@@ -65,11 +79,22 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
       contas,
       emitido_em: new Date().toISOString(),
     }
-    const pdf = await gerarFechamentoClinicaPDF(dados)
+    const comprovantes = comComprovantes
+      ? await Promise.all(pagamentos.flatMap(pagamento => [
+          { arquivo: pagamento.arquivo, extra: undefined },
+          ...pagamento.anexos.map(a => ({ arquivo: a.arquivo, extra: a.descricao })),
+        ].map(async ({ arquivo, extra }) => ({
+          pagamento,
+          conteudo: arquivo ? await lerComprovante(arquivo) : null,
+          mime: mimeDoNome(arquivo ?? ''),
+          extra,
+        }))))
+      : undefined
+    const pdf = await gerarFechamentoClinicaPDF(dados, comprovantes)
     return new NextResponse(new Uint8Array(pdf), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `inline; filename="fechamento-${mes}.pdf"`,
+        'Content-Disposition': `inline; filename="fechamento-${mes}${comComprovantes ? '-com-comprovantes' : ''}.pdf"`,
         'Cache-Control': 'private, no-store',
       },
     })

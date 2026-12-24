@@ -2,15 +2,16 @@
 
 // Lista de lançamentos (aba Comprovantes): data, conta, forma, valor, status,
 // quem lançou. Ações: abrir comprovante, imprimir recibo (dinheiro), anexar
-// recibo assinado (dinheiro aguardando) e cancelar (com motivo).
+// recibo assinado (dinheiro aguardando), anexos extras e cancelar (com motivo).
 
 import Link from 'next/link'
 import { useState } from 'react'
+import CampoAnexoExtra from './CampoAnexoExtra'
 import { NOME_CONTA } from '@/lib/financeiro-clinicas/regras'
 import type { LancamentoView } from '@/lib/financeiro-clinicas/dados'
 import {
-  ROTULO_SITUACAO, TIPOS_ARQUIVO, acoesDoLancamento, brl, fmtData, fmtDataHora, rotuloForma, situacaoDoLancamento,
-  urlComprovante, urlRecibo, type SituacaoLancamento,
+  ANEXO_VAZIO, ROTULO_SITUACAO, TIPOS_ARQUIVO, acoesDoLancamento, brl, fmtData, fmtDataHora, rotuloForma, situacaoDoLancamento,
+  enviarAnexoExtra, urlAnexoExtra, urlComprovante, urlRecibo, type SituacaoLancamento,
 } from './util'
 import { BTN_PRIMARIO, BTN_SECUNDARIO, Erro, INPUT, LABEL, Modal, erroDaResposta } from './ui'
 
@@ -137,6 +138,75 @@ function ModalAnexarAssinado({ item, onClose, onFeito }: { item: ItemLancamento;
   )
 }
 
+function ModalAnexoExtra({ item, onClose, onFeito }: { item: ItemLancamento; onClose: () => void; onFeito: (msg: string) => void }) {
+  const [anexo, setAnexo] = useState(ANEXO_VAZIO)
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState('')
+
+  async function salvar() {
+    setSalvando(true); setErro('')
+    const falha = await enviarAnexoExtra(item.id, anexo)
+    setSalvando(false)
+    if (falha) setErro(falha)
+    else onFeito('Anexo extra guardado.')
+  }
+
+  return (
+    <Modal titulo="Anexo extra" onClose={onClose}>
+      <div className="p-6 space-y-4">
+        <p className="text-sm text-gray-600">
+          Guarde junto do pagamento de <strong>{brl(item.grupo_total ?? item.valor)}</strong> em {fmtData(item.data)} um print
+          ou documento que explique a conta. Não muda valores nem saldo.
+        </p>
+        <CampoAnexoExtra anexo={anexo} onMudar={setAnexo} />
+        <Erro>{erro}</Erro>
+        <div className="flex gap-3">
+          <button onClick={onClose} className={`flex-1 py-2.5 ${BTN_SECUNDARIO}`}>Cancelar</button>
+          <button onClick={salvar} disabled={salvando} className={`flex-1 py-2.5 ${BTN_PRIMARIO}`}>
+            {salvando ? 'Anexando...' : 'Anexar'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+function ModalRemoverAnexo({ item, arquivo, descricao, onClose, onFeito }: {
+  item: ItemLancamento; arquivo: string; descricao: string; onClose: () => void; onFeito: (msg: string) => void
+}) {
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState('')
+
+  async function remover() {
+    setSalvando(true); setErro('')
+    try {
+      const res = await fetch(urlAnexoExtra(item.id, arquivo), { method: 'DELETE' })
+      if (!res.ok) { setErro(await erroDaResposta(res, 'Erro ao remover')); return }
+      onFeito('Anexo extra removido.')
+    } catch {
+      setErro('Erro de conexão. Tente de novo.')
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  return (
+    <Modal titulo="Remover anexo extra" onClose={onClose}>
+      <div className="p-6 space-y-4">
+        <p className="text-sm text-gray-600">Remover <strong>{descricao}</strong>? O pagamento e o comprovante continuam como estão.</p>
+        <Erro>{erro}</Erro>
+        <div className="flex gap-3">
+          <button onClick={onClose} className={`flex-1 py-2.5 ${BTN_SECUNDARIO}`}>Voltar</button>
+          <button onClick={remover} disabled={salvando}
+            className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 rounded-lg text-sm transition disabled:opacity-50">
+            {salvando ? 'Removendo...' : 'Remover anexo'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 export default function ListaLancamentos({ itens, mostrarClinica, onAtualizado, vazio }: {
   itens: ItemLancamento[]
   mostrarClinica?: boolean
@@ -146,6 +216,8 @@ export default function ListaLancamentos({ itens, mostrarClinica, onAtualizado, 
 }) {
   const [cancelar, setCancelar] = useState<ItemLancamento | null>(null)
   const [anexar,   setAnexar]   = useState<ItemLancamento | null>(null)
+  const [extra,    setExtra]    = useState<ItemLancamento | null>(null)
+  const [remover,  setRemover]  = useState<{ item: ItemLancamento; arquivo: string; descricao: string } | null>(null)
 
   if (itens.length === 0) {
     return <p className="text-center text-sm text-gray-400 py-10">{vazio ?? 'Nenhum lançamento.'}</p>
@@ -177,6 +249,15 @@ export default function ListaLancamentos({ itens, mostrarClinica, onAtualizado, 
                   {l.pix_id_transacao && ` · ID ${l.pix_id_transacao}`}
                   {l.tipo !== 'desconto' && l.observacao && ` · ${l.observacao}`}
                 </p>
+                {l.tipo !== 'desconto' && l.anexos.map(x => (
+                  <p key={x.arquivo} className="text-[11px] text-gray-600">
+                    📎 <a href={urlAnexoExtra(l.id, x.arquivo)} target="_blank" rel="noopener noreferrer" className="text-[#8a6e36] hover:underline font-semibold">{x.descricao}</a>
+                    {x.para_clinica ? ' · vai no fechamento da clínica' : ' · interno'}
+                    {a.anexarExtra && (
+                      <button onClick={() => setRemover({ item: l, arquivo: x.arquivo, descricao: x.descricao })} className="ml-2 text-red-500 hover:text-red-700">remover</button>
+                    )}
+                  </p>
+                ))}
                 {l.cancelado_em && (
                   <p className="text-[11px] text-orange-600">
                     Cancelado em {fmtDataHora(l.cancelado_em)}{l.cancelado_por_nome ? ` por ${l.cancelado_por_nome}` : ''}: {l.cancelado_motivo}
@@ -205,6 +286,9 @@ export default function ListaLancamentos({ itens, mostrarClinica, onAtualizado, 
                     Anexar recibo assinado
                   </button>
                 )}
+                {a.anexarExtra && (
+                  <button onClick={() => setExtra(l)} className="text-xs text-[#8a6e36] hover:underline font-semibold">+ Anexo extra</button>
+                )}
                 {a.cancelar && (
                   <button onClick={() => setCancelar(l)} className="text-xs text-red-500 hover:text-red-700 font-semibold">Cancelar</button>
                 )}
@@ -217,6 +301,14 @@ export default function ListaLancamentos({ itens, mostrarClinica, onAtualizado, 
       {cancelar && (
         <ModalCancelar item={cancelar} onClose={() => setCancelar(null)}
           onFeito={msg => { setCancelar(null); onAtualizado(msg) }} />
+      )}
+      {extra && (
+        <ModalAnexoExtra item={extra} onClose={() => setExtra(null)}
+          onFeito={msg => { setExtra(null); onAtualizado(msg) }} />
+      )}
+      {remover && (
+        <ModalRemoverAnexo {...remover} onClose={() => setRemover(null)}
+          onFeito={msg => { setRemover(null); onAtualizado(msg) }} />
       )}
       {anexar && (
         <ModalAnexarAssinado item={anexar} onClose={() => setAnexar(null)}

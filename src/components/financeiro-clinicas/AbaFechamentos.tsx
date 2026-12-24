@@ -114,9 +114,14 @@ export default function AbaFechamentos({ clinicaId, fechamentos, hoje, onAtualiz
             <input type="month" max={mesHoje} value={mes} onChange={e => { setMes(e.target.value); setErro('') }} className={INPUT} />
           </div>
           {mesOk ? (
-            <a href={urlFechamentoPdf(clinicaId, mes)} target="_blank" rel="noopener noreferrer" className={`px-4 py-2 ${BTN_PRIMARIO}`}>
-              Baixar fechamento (PDF)
-            </a>
+            <>
+              <a href={urlFechamentoPdf(clinicaId, mes)} target="_blank" rel="noopener noreferrer" className={`px-4 py-2 ${BTN_PRIMARIO}`}>
+                Baixar fechamento (PDF)
+              </a>
+              <a href={urlFechamentoPdf(clinicaId, mes, true)} target="_blank" rel="noopener noreferrer" className={`px-4 py-2 ${BTN_SECUNDARIO}`}>
+                Baixar com comprovantes
+              </a>
+            </>
           ) : (
             <span className="text-xs text-red-600">Escolha um mês até o mês atual.</span>
           )}
@@ -126,6 +131,7 @@ export default function AbaFechamentos({ clinicaId, fechamentos, hoje, onAtualiz
         </div>
         <p className="text-[11px] text-gray-500">
           O PDF traz o extrato do mês de cada conta (repasse, comissões e, se houver, aluguel) para a clínica conferir e assinar.
+          <strong> Com comprovantes</strong>, vêm junto no mesmo arquivo a lista dos pagamentos do mês e cada comprovante: clique no número do PIX para abrir.
         </p>
         {jaTem && (
           <p className="text-xs text-green-700 font-semibold">
