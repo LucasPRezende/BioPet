@@ -8,8 +8,7 @@ import {
 import {
   carregarFinanceiroClinica, hojeBrasilia, periodoDoMes, type ContaExtrato,
 } from '@/lib/financeiro-clinicas/dados'
-import { extratoParaClinica } from '@/lib/financeiro-clinicas/portal'
-import type { Lancamento } from '@/lib/financeiro-clinicas/regras'
+import { extratoParaClinica, type LancamentoDescricao } from '@/lib/financeiro-clinicas/portal'
 import {
   gerarFechamentoClinicaPDF, type FechamentoClinicaData, type FechamentoContaData,
 } from '@/lib/generate-fechamento-clinica-pdf'
@@ -24,7 +23,7 @@ const SENTIDO_TEXTO = {
 
 // O PDF vai para a clínica assinar: descrições sem a observação interna
 // (mesma regra do portal, 16.15).
-function contaDoFechamento(conta: Conta, c: ContaExtrato, lancamentos: Pick<Lancamento, 'id' | 'tipo' | 'forma'>[]): FechamentoContaData {
+function contaDoFechamento(conta: Conta, c: ContaExtrato, lancamentos: LancamentoDescricao[]): FechamentoContaData {
   const extrato = extratoParaClinica(c.extrato, lancamentos)
   return {
     conta,

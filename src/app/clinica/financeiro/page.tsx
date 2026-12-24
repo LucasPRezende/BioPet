@@ -26,7 +26,7 @@ interface ContaAluguelView extends ContaView {
 }
 // Observação interna e motivo de cancelamento não vêm para o portal.
 interface Lancamento {
-  id: number; conta: Conta; tipo: 'pagamento' | 'pagamento_anterior' | 'saldo_inicial'
+  id: number; conta: Conta; tipo: 'pagamento' | 'pagamento_anterior' | 'saldo_inicial' | 'desconto'
   forma?: 'pix' | 'dinheiro' | null; valor: number; data: string
   status: 'confirmado' | 'aguardando_assinatura'; assinado_por?: string | null
   tem_comprovante?: boolean; cancelado?: boolean
@@ -43,7 +43,7 @@ interface Financeiro {
 
 const NOME_CONTA: Record<Conta, string> = { repasse: 'Repasse dos exames', comissao: 'Comissões', aluguel: 'Aluguel' }
 const NOME_TIPO: Record<Lancamento['tipo'], string> = {
-  pagamento: 'Pagamento', pagamento_anterior: 'Pagamento anterior', saldo_inicial: 'Saldo inicial',
+  pagamento: 'Pagamento', pagamento_anterior: 'Pagamento anterior', saldo_inicial: 'Saldo inicial', desconto: 'Desconto',
 }
 
 const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })

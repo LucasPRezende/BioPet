@@ -207,6 +207,11 @@ function FinanceiroClinicaConteudo() {
           clinicaNome={dados.clinica.nome}
           contaInicial={contaPagamento === 'aluguel' && !temAluguel ? 'repasse' : contaPagamento}
           temAluguel={temAluguel}
+          abertos={{
+            repasse:  dados.contas.repasse.saldo.saldo,
+            comissao: dados.contas.comissao.saldo.saldo,
+            aluguel:  dados.contas.aluguel?.saldo.saldo ?? 0,
+          }}
           hoje={hoje}
           onClose={() => setContaPagamento(null)}
           onSalvo={msg => { aviso(msg); carregar() }}

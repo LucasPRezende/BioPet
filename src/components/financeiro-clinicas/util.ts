@@ -7,6 +7,7 @@ import {
   NOME_CONTA, SENTIDO_CONTA, proximoMes, ultimoDiaDoMes, validarNovoLancamento,
   type Conta, type ContratoAluguel, type SaldoConta, type SituacaoAluguelMes,
 } from '@/lib/financeiro-clinicas/regras'
+import { conferirPixDividido, validarPixDividido, type DescontoPix, type PartePix } from '@/lib/financeiro-clinicas/pix-dividido'
 import type { LancamentoView } from '@/lib/financeiro-clinicas/dados'
 import { avaliarLeitura, type ContextoAvaliacao } from '@/lib/financeiro-clinicas/avaliar-leitura'
 import type { LeituraComprovante } from '@/lib/financeiro-clinicas/leitura-comprovante'
@@ -149,6 +150,7 @@ export const ROTULO_SITUACAO: Record<SituacaoLancamento, string> = {
 export function rotuloForma(l: Pick<LancamentoView, 'tipo' | 'forma'>): string {
   if (l.tipo === 'saldo_inicial') return 'Saldo inicial'
   if (l.tipo === 'pagamento_anterior') return 'Pagamento anterior ao sistema'
+  if (l.tipo === 'desconto') return 'Desconto'
   return l.forma === 'pix' ? 'PIX' : l.forma === 'dinheiro' ? 'Dinheiro' : '—'
 }
 
@@ -276,6 +278,60 @@ export function prepararLancamento(
   if (obs) campos.observacao = obs
   if (forma === 'dinheiro' && temArquivo && f.assinadoPor.trim()) campos.assinado_por = f.assinadoPor.trim()
   if (forma === 'pix' && f.pixId.trim()) campos.pix_id_transacao = f.pixId.trim()
+  return { erro: null, campos }
+}
+
+// ── PIX dividido entre contas, com descontos (16.16) ────────────────────────
+
+/** Como digitado: valores em texto, conta vazia = não entra no PIX. */
+export interface FormPixDividido {
+  partes:     Partial<Record<Conta, string>>
+  descontos:  { conta: Conta; valor: string; motivo: string }[]
+  valorPix:   string
+  data:       string
+  observacao: string
+  pixId:      string
+  temArquivo: boolean
+}
+
+const partesPreenchidas = (f: Pick<FormPixDividido, 'partes'>, contas: Conta[]) =>
+  contas.filter(c => f.partes[c]?.trim()).map(c => ({ conta: c, texto: f.partes[c]!.trim() }))
+
+/** Conta ao vivo do formulário: valor ilegível conta como zero. */
+export function resumoPixDividido(
+  f: Pick<FormPixDividido, 'partes' | 'descontos'>, contas: Conta[], valorPix: string,
+): { contas: number; descontos: number; esperado: number; diferenca: number | null; fecha: boolean } {
+  const n = (s: string) => { const v = parseMoeda(s); return Number.isFinite(v) ? v : 0 }
+  const pix = parseMoeda(valorPix)
+  const temPix = Number.isFinite(pix) && pix > 0
+  const r = conferirPixDividido({
+    partes: partesPreenchidas(f, contas).map(p => ({ conta: p.conta, valor: n(p.texto) })),
+    descontos: f.descontos.map(d => ({ ...d, valor: n(d.valor) })),
+    valorPix: temPix ? pix : 0,
+  })
+  return { ...r, diferenca: temPix ? r.diferenca : null, fecha: temPix && r.contas > 0 && r.diferenca === 0 }
+}
+
+/** Confere (mesmas regras do servidor) e monta o POST /lancamentos/dividido. */
+export function prepararPixDividido(
+  f: FormPixDividido, contas: Conta[], clinicaId: number, hoje: string,
+): { erro: string; campos?: undefined } | { erro: null; campos: Record<string, string> } {
+  const preenchidas = partesPreenchidas(f, contas)
+  const partes: PartePix[] = preenchidas.map(p => ({ conta: p.conta, valor: parseMoeda(p.texto) }))
+  const descontos: DescontoPix[] = f.descontos.map(d => ({ conta: d.conta, valor: parseMoeda(d.valor), motivo: d.motivo }))
+  const erro = validarPixDividido({
+    partes, descontos, valorPix: parseMoeda(f.valorPix), data: f.data, temArquivo: f.temArquivo,
+  }, hoje)
+  if (erro) return { erro }
+  const campos: Record<string, string> = {
+    clinica_id: String(clinicaId),
+    valor: f.valorPix.trim(),
+    data: f.data,
+    partes: JSON.stringify(preenchidas.map(p => ({ conta: p.conta, valor: p.texto }))),
+    descontos: JSON.stringify(f.descontos.map(d => ({ conta: d.conta, valor: d.valor.trim(), motivo: d.motivo.trim() }))),
+  }
+  if (f.observacao.trim()) campos.observacao = f.observacao.trim()
+  if (f.pixId.trim()) campos.pix_id_transacao = f.pixId.trim()
   return { erro: null, campos }
 }
 

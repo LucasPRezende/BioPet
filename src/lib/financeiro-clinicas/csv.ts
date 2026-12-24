@@ -26,6 +26,8 @@ export interface LancamentoExportavel {
   cancelado_em:       string | null   // timestamptz (ISO)
   cancelado_motivo:   string | null
   tem_comprovante:    boolean
+  /** Valor total do PIX, quando o lançamento é parte de um PIX dividido. */
+  grupo_total?:       number | null
 }
 
 export const BOM = '﻿'
@@ -34,13 +36,14 @@ export const SEPARADOR = ';'
 export const CABECALHO_CSV = [
   'Data', 'Clínica', 'Conta', 'Tipo', 'Forma', 'Valor', 'Situação', 'Quem assinou',
   'ID da transação', 'Observação', 'Lançado por', 'Lançado em', 'Cancelado em',
-  'Motivo do cancelamento', 'Tem comprovante',
+  'Motivo do cancelamento', 'Tem comprovante', 'Total do PIX dividido',
 ] as const
 
 const NOME_TIPO: Record<TipoLancamento, string> = {
   pagamento:          'Pagamento',
   pagamento_anterior: 'Pagamento anterior ao sistema',
   saldo_inicial:      'Saldo inicial',
+  desconto:           'Desconto',
 }
 
 const NOME_FORMA: Record<FormaPagamento, string> = {
@@ -129,6 +132,7 @@ export function montarCsvLancamentos(lancamentos: LancamentoExportavel[]): strin
       dataHoraCsv(l.cancelado_em),
       l.cancelado_motivo,
       l.tem_comprovante ? 'Sim' : 'Não',
+      l.grupo_total == null ? '' : valorCsv(l.grupo_total),
     ]))
   }
   return BOM + linhas.join('\r\n') + '\r\n'

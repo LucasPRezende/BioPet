@@ -72,7 +72,10 @@ function linhaHtml(l: FechamentoContaData['linhas'][number]): string {
     return `<tr class="inativa ${l.tipo}" data-tipo="${l.tipo}">
       ${data}
       <td class="c-desc">${escHtml(l.descricao)} <span class="rotulo">(${rotulo})</span></td>
-      <td class="c-valor num" colspan="2"><span class="valor-inativo">${escHtml(formatarBRL(l.valor))}</span></td>
+      ${l.tipo === 'aguardando'
+        // Dinheiro aguardando recibo é sempre um pagamento: fica na coluna Pagamento, em cinza.
+        ? `<td class="c-valor num"></td><td class="c-valor num" data-col-inativo="pagamento"><span class="valor-inativo">${escHtml(formatarBRL(l.valor))}</span></td>`
+        : `<td class="c-valor num" colspan="2"><span class="valor-inativo">${escHtml(formatarBRL(l.valor))}</span></td>`}
       <td class="c-saldo num" data-saldo="fora">—</td>
     </tr>`
   }
@@ -165,7 +168,7 @@ export function montarHtmlFechamentoClinica(d: FechamentoClinicaData): string {
   .cab .meta{ text-align:right; font-size:9pt; color:#4B5563; white-space:nowrap; }
   .cab .meta .comp{ font-size:11pt; font-weight:700; color:#19202d; }
 
-  .conta{ margin-top:7mm; }
+  .conta{ margin-top:5mm; }
   .conta-longa{ break-before:page; page-break-before:always; margin-top:0; }
   .conta-cab{ display:flex; justify-content:space-between; align-items:baseline; gap:4mm;
     border-left:3px solid #C9A96A; padding-left:2.5mm; margin-bottom:2mm;
@@ -192,7 +195,7 @@ export function montarHtmlFechamentoClinica(d: FechamentoClinicaData): string {
   tr.final td{ background:#FBF6EA; border-top:1.5px solid #C9A96A; border-bottom:1.5px solid #C9A96A;
     font-weight:700; font-size:10pt; color:#19202d; }
 
-  .resumo{ margin-top:9mm; border:1px solid #E6E1D6; padding:3mm 4mm; break-inside:avoid; page-break-inside:avoid; }
+  .resumo{ margin-top:6mm; border:1px solid #E6E1D6; padding:3mm 4mm; break-inside:avoid; page-break-inside:avoid; }
   .resumo h2{ margin:0 0 2mm 0; font-size:11pt; }
   .resumo ul{ list-style:none; margin:0; padding:0; }
   .resumo li{ display:flex; gap:4mm; padding:1.2mm 0; border-bottom:1px dashed #E6E1D6; }
@@ -203,11 +206,12 @@ export function montarHtmlFechamentoClinica(d: FechamentoClinicaData): string {
   .resumo .aviso-aguardando{ margin:2mm 0 0 0; color:#6B7280; font-style:italic; }
   .resumo .nota{ margin:2mm 0 0 0; font-size:8pt; color:#6B7280; }
 
-  .assinaturas{ margin-top:16mm; display:flex; gap:12mm; break-inside:avoid; page-break-inside:avoid; }
+  .fim{ break-inside:avoid; page-break-inside:avoid; }
+  .assinaturas{ margin-top:12mm; display:flex; gap:12mm; }
   .assinatura{ flex:1; }
   .assinatura .linha{ border-top:1px solid #19202d; padding-top:1.5mm; font-weight:600; overflow-wrap:anywhere; }
   .assinatura .campo{ margin-top:2.5mm; color:#374151; white-space:nowrap; }
-  .emissao{ margin-top:6mm; font-size:7.5pt; color:#6B7280; text-align:right; }
+  .emissao{ margin-top:4mm; font-size:7.5pt; color:#6B7280; text-align:right; }
 </style>
 </head>
 <body>
@@ -228,7 +232,8 @@ export function montarHtmlFechamentoClinica(d: FechamentoClinicaData): string {
 
   ${resumoHtml(d)}
 
-  <section class="assinaturas">
+  <section class="fim">
+  <div class="assinaturas">
     <div class="assinatura" data-assinatura="clinica">
       <div class="linha">Conferido e de acordo — pela clínica ${escHtml(d.clinica_nome)}</div>
       <div class="campo">Nome legível: ______________________________</div>
@@ -239,9 +244,9 @@ export function montarHtmlFechamentoClinica(d: FechamentoClinicaData): string {
       <div class="campo">Nome legível: ______________________________</div>
       <div class="campo">Data: ___/___/______</div>
     </div>
-  </section>
-
+  </div>
   <p class="emissao num">Emitido em ${escHtml(dataHoraEmissao(d.emitido_em))}</p>
+  </section>
 </article>
 </body>
 </html>`

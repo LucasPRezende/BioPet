@@ -22,6 +22,11 @@ Três **contas** por clínica, separadas, que **nunca se compensam** (decisão d
 
 - **Lançamentos** (`clinica_lancamentos`): `pagamento` (PIX ou dinheiro, sempre com comprovante),
   `pagamento_anterior` e `saldo_inicial` (carga do que aconteceu antes do sistema; observação obrigatória).
+- **PIX dividido** (v62, `pix-dividido.ts`): um PIX que paga aluguel e comissões juntos e/ou teve descontos.
+  É gravado num insert só como um grupo (`grupo_id`, `grupo_total` = valor do PIX): um `pagamento` por conta e
+  um `desconto` por abatimento (motivo em `observacao`, visível para a clínica). Todas as linhas apontam para o
+  mesmo arquivo, mas só a primeira guarda `comprovante_sha256` e `pix_id_transacao`, para os índices únicos
+  continuarem valendo. Cancelar qualquer linha cancela o grupo.
 - **Dinheiro** nasce `aguardando_assinatura` e fica fora do saldo; o sistema gera o recibo para
   imprimir (`generate-recibo-dinheiro-pdf.ts`) e, quando a foto do recibo assinado é anexada, vira `confirmado`.
 - **Fila**: pagamentos abatem as cobranças mais antigas primeiro (`alocarPagamentos`); saldo inicial
@@ -42,7 +47,7 @@ Três **contas** por clínica, separadas, que **nunca se compensam** (decisão d
 - Servidor: `dados.ts` (carrega e monta contas/extrato/resumo, `sincronizarBaixas`),
   `arquivos.ts` (disco), `leitura-comprovante.ts` (Gemini).
 - Rotas admin: `src/app/api/admin/financeiro-clinicas/*` (`resumo`, `clinica/[id]`, `clinica/[id]/aluguel`,
-  `clinica/[id]/fechamento`, `lancamentos`, `lancamentos/[id]/{cancelar,recibo,recibo-assinado,comprovante}`,
+  `clinica/[id]/fechamento`, `lancamentos`, `lancamentos/dividido`, `lancamentos/[id]/{cancelar,recibo,recibo-assinado,comprovante}`,
   `comprovantes`, `comprovantes/ler`, `fechamentos/[id]/arquivo`, `exportar`).
 - Portal da clínica (só leitura): `src/app/clinica/financeiro`, `src/app/api/clinica/financeiro/*`.
 - Telas admin: `src/app/admin/financeiro-clinicas` (lista) e `[id]` (abas Repasse, Comissões, Aluguéis,

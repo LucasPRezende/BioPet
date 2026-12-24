@@ -74,9 +74,9 @@ describe('CSV dos lançamentos', () => {
     const csv = montarCsvLancamentos([exportavel({ valor: 1234.5 })])
     expect(csv.startsWith(BOM)).toBe(true)
     const linhas = csv.slice(1).split('\r\n')
-    expect(linhas[0]).toBe('Data;Clínica;Conta;Tipo;Forma;Valor;Situação;Quem assinou;ID da transação;Observação;Lançado por;Lançado em;Cancelado em;Motivo do cancelamento;Tem comprovante')
+    expect(linhas[0]).toBe('Data;Clínica;Conta;Tipo;Forma;Valor;Situação;Quem assinou;ID da transação;Observação;Lançado por;Lançado em;Cancelado em;Motivo do cancelamento;Tem comprovante;Total do PIX dividido')
     // 13:05 UTC = 10:05 em Brasília
-    expect(linhas[1]).toBe('10/12/2026;Clínica Exemplo;Repasse dos exames;Pagamento;PIX;1234,50;Confirmado;;E123;;Usuária Teste;10/12/2026 10:05;;;Sim')
+    expect(linhas[1]).toBe('10/12/2026;Clínica Exemplo;Repasse dos exames;Pagamento;PIX;1234,50;Confirmado;;E123;;Usuária Teste;10/12/2026 10:05;;;Sim;')
     expect(linhas[2]).toBe('') // termina com CRLF
   })
 
@@ -88,10 +88,10 @@ describe('CSV dos lançamentos', () => {
     ])
     const [, l1, l2, l3] = csv.slice(1).split('\r\n')
     expect(l1).toContain(';Dinheiro;150,00;Aguardando assinatura;')
-    expect(l1.endsWith(';Não')).toBe(true)
+    expect(l1.endsWith(';Não;')).toBe(true)
     // 02:30 UTC do dia 11 = 23:30 do dia 10 em Brasília
     expect(l2).toContain(';Cancelado;')
-    expect(l2).toContain(';10/12/2026 23:30;Lançado em dobro;Sim')
+    expect(l2).toContain(';10/12/2026 23:30;Lançado em dobro;Sim;')
     expect(l3).toContain(';Aluguel;Saldo inicial;;150,00;Confirmado;;E123;Planilha antiga;')
   })
 
@@ -333,7 +333,7 @@ describe('GET /api/admin/financeiro-clinicas/exportar', () => {
     const texto = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes)
     const linhas = texto.slice(1).trim().split('\r\n')
     expect(linhas).toHaveLength(5) // cabeçalho + 4 lançamentos do período
-    expect(linhas[1]).toBe('10/12/2026;Clínica Exemplo;Repasse dos exames;Pagamento;PIX;80,00;Confirmado;;E999;Pagamento parcial;Usuária Interna;10/12/2026 09:00;;;Sim')
+    expect(linhas[1]).toBe('10/12/2026;Clínica Exemplo;Repasse dos exames;Pagamento;PIX;80,00;Confirmado;;E999;Pagamento parcial;Usuária Interna;10/12/2026 09:00;;;Sim;')
     expect(linhas[2]).toContain(';Dinheiro;80,00;Aguardando assinatura;')
     expect(linhas[3]).toContain(';Cancelado;')
     expect(linhas[3]).toContain(';Duplicado;')
