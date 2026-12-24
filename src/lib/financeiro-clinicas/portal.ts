@@ -5,6 +5,8 @@
 // sha256 e o nome interno do arquivo do comprovante, o ID da transação, a
 // observação interna e o motivo de cancelamento (regra 16.15). As descrições
 // do extrato são remontadas só com a forma ("Pagamento PIX", "Saldo inicial").
+// Exceção: o motivo do DESCONTO aparece, porque a clínica precisa saber o que
+// foi abatido do que ela recebe (16.16; o formulário avisa quem lança).
 
 import {
   descricaoBaseLancamento,
@@ -60,16 +62,24 @@ export function lancamentoParaPortal(l: LancamentoView): LancamentoPortal {
   }
 }
 
+/** O que extratoParaClinica usa de cada lançamento. */
+export type LancamentoDescricao = Pick<Lancamento, 'id' | 'tipo' | 'forma' | 'grupo_id'> & { observacao?: string | null }
+
+function descricaoParaClinica(l: LancamentoDescricao): string {
+  const base = descricaoBaseLancamento(l)
+  return l.tipo === 'desconto' && l.observacao?.trim() ? `${base} — ${l.observacao.trim()}` : base
+}
+
 /**
  * Extrato sem a observação interna: linha de lançamento vira só a forma
  * ("Pagamento PIX", "Pagamento em dinheiro", "Pagamento anterior ao
  * sistema", "Saldo inicial") e a cobrança de saldo inicial vira "Saldo
- * inicial". Cobrança de exame e mês de aluguel não têm texto interno.
+ * inicial". O desconto leva o motivo (16.16). Cobrança de exame e mês de aluguel não têm texto interno.
  * Usado no portal e no PDF de fechamento (que vai para a clínica).
  */
 export function extratoParaClinica(
   e: Extrato,
-  lancamentos: Pick<Lancamento, 'id' | 'tipo' | 'forma'>[],
+  lancamentos: LancamentoDescricao[],
 ): Extrato {
   const porId = new Map(lancamentos.map(l => [l.id, l]))
   return {
@@ -81,7 +91,7 @@ export function extratoParaClinica(
       else if (l.lancamento_id != null) {
         const lanc = porId.get(l.lancamento_id)
         // Sem o lançamento não dá para remontar: não arrisca vazar a observação.
-        descricao = lanc ? descricaoBaseLancamento(lanc) : 'Lançamento'
+        descricao = lanc ? descricaoParaClinica(lanc) : 'Lançamento'
       }
       return { ...l, descricao }
     }),

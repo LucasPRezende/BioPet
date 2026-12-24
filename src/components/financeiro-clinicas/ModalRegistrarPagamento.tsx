@@ -5,7 +5,8 @@
 // data e ID da transação. Dinheiro nasce "aguardando assinatura" e oferece o
 // recibo para imprimir; se o recibo assinado já estiver em mãos, dá para anexar
 // na hora. Pagamento anterior ao sistema e saldo inicial são a carga do que
-// aconteceu antes, com observação obrigatória. Saldo inicial só no aluguel: em
+// aconteceu antes, com observação obrigatória. Um PIX pode ser dividido entre
+// contas do mesmo sentido e ter descontos (PartesPix.tsx). Saldo inicial só no aluguel: em
 // repasse e comissões os exames pendentes já entram sozinhos na conta.
 
 import { useMemo, useRef, useState } from 'react'
@@ -13,11 +14,13 @@ import { parseMoeda } from '@/lib/moeda'
 import { NOME_CONTA, SENTIDO_CONTA, type Conta } from '@/lib/financeiro-clinicas/regras'
 import { AVISO_FALHA_LEITURA, type ContextoAvaliacao } from '@/lib/financeiro-clinicas/avaliar-leitura'
 import type { LeituraComprovante } from '@/lib/financeiro-clinicas/leitura-comprovante'
+import { contasDoMesmoSentido } from '@/lib/financeiro-clinicas/pix-dividido'
 import {
   NOTA_EXAMES_PENDENTES, TIPOS_ARQUIVO, avisosDaLeitura, brl, duplicidadeBloqueia, duplicidadeDaResposta, fmtData,
-  controleDeRequisicoes, mesclarLeitura, opcoesDaConta, prepararLancamento, urlRecibo,
-  type CampoLido, type CamposLidos, type Duplicidade, type OpcaoPagamento,
+  controleDeRequisicoes, mesclarLeitura, opcoesDaConta, prepararLancamento, prepararPixDividido, urlRecibo, valorParaCampo,
+  type CampoLido, type CamposLidos, type Duplicidade, type FormPixDividido, type OpcaoPagamento,
 } from './util'
+import PartesPix from './PartesPix'
 import { BTN_PRIMARIO, BTN_SECUNDARIO, Erro, INPUT, LABEL, Modal, erroDaResposta } from './ui'
 
 const OPCOES: { id: OpcaoPagamento; titulo: string; explicacao: string }[] = [
@@ -47,13 +50,15 @@ interface Props {
   clinicaNome:  string
   contaInicial: Conta
   temAluguel:   boolean
+  /** Quanto está em aberto em cada conta (ajuda a dividir o PIX). */
+  abertos?:     Partial<Record<Conta, number>>
   hoje:         string
   onClose:      () => void
   /** Chamado depois de salvar (recarregar os dados da tela). */
   onSalvo:      (mensagem: string) => void
 }
 
-export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaInicial, temAluguel, hoje, onClose, onSalvo }: Props) {
+export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaInicial, temAluguel, abertos, hoje, onClose, onSalvo }: Props) {
   const [conta,       setConta]       = useState<Conta>(contaInicial)
   const [opcao,       setOpcao]       = useState<OpcaoPagamento>('pix')
   // Valor, data e ID PIX juntos: a leitura da IA preenche os três de uma vez
@@ -69,6 +74,8 @@ export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaI
   const [envio,       setEnvio]       = useState<ContextoAvaliacao | null>(null)
   const [duplicado,   setDuplicado]   = useState<Duplicidade | null>(null)
   const [lendo,       setLendo]       = useState(false)
+  const [dividir,     setDividir]     = useState(false)
+  const [divisao,     setDivisao]     = useState<Pick<FormPixDividido, 'partes' | 'descontos'>>({ partes: {}, descontos: [] })
   const [salvando,    setSalvando]    = useState(false)
   const [erro,        setErro]        = useState('')
   // Dinheiro salvo aguardando assinatura: segunda tela com o recibo
@@ -80,6 +87,9 @@ export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaI
 
   const { valor, data, pixId } = campos
   const contas: Conta[] = temAluguel ? ['repasse', 'comissao', 'aluguel'] : ['repasse', 'comissao']
+  // Contas que podem dividir este PIX: mesmo sentido, e aluguel só com contrato
+  const contasDivisao = contasDoMesmoSentido(conta).filter(c => contas.includes(c))
+  const dividido = opcao === 'pix' && dividir
   const opcoes = OPCOES.filter(o => opcoesDaConta(conta).includes(o.id))
   const opcaoAtual = OPCOES.find(o => o.id === opcao)!
   const usaArquivo = opcao === 'pix' || (opcao === 'dinheiro' && anexarAgora)
@@ -102,13 +112,19 @@ export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaI
   }
 
   function trocarConta(c: Conta) {
-    setConta(c)
+    setConta(c); setDividir(false)
     // Saldo inicial só existe no aluguel
     if (!opcoesDaConta(c).includes(opcao)) trocarOpcao('pix')
   }
 
+  function alternarDivisao(ligar: boolean) {
+    setDividir(ligar); setErro('')
+    // Começa com a conta escolhida; o que faltar a usuária completa
+    if (ligar) setDivisao({ partes: { [conta]: (abertos?.[conta] ?? 0) > 0 ? valorParaCampo(abertos![conta]) : valor }, descontos: [] })
+  }
+
   function trocarOpcao(o: OpcaoPagamento) {
-    setOpcao(o); setErro('')
+    setOpcao(o); setErro(''); setDividir(false)
     setArquivo(null); limparLeitura()
     setAnexarAgora(false)
     editados.current.pixId = false
@@ -157,9 +173,11 @@ export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaI
   async function salvar() {
     setErro('')
     if (travadoPorDuplicado && duplicado) { setErro(`Esse comprovante já foi lançado (lançamento nº ${duplicado.id}).`); return }
-    const p = prepararLancamento({
-      opcao, conta, valor, data, observacao, pixId, assinadoPor, temArquivo: usaArquivo && !!arquivo,
-    }, clinicaId, hoje)
+    const p = dividido
+      ? prepararPixDividido({ ...divisao, valorPix: valor, data, observacao, pixId, temArquivo: !!arquivo }, contasDivisao, clinicaId, hoje)
+      : prepararLancamento({
+          opcao, conta, valor, data, observacao, pixId, assinadoPor, temArquivo: usaArquivo && !!arquivo,
+        }, clinicaId, hoje)
     if (p.erro !== null) { setErro(p.erro); return }
 
     const fd = new FormData()
@@ -169,7 +187,7 @@ export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaI
 
     setSalvando(true)
     try {
-      const res = await fetch('/api/admin/financeiro-clinicas/lancamentos', { method: 'POST', body: fd })
+      const res = await fetch(`/api/admin/financeiro-clinicas/lancamentos${dividido ? '/dividido' : ''}`, { method: 'POST', body: fd })
       const j = await res.json().catch(() => ({})) as { error?: string; duplicado_id?: number; id?: number; status?: string; aviso?: string }
       if (!res.ok) {
         setErro(j.duplicado_id
@@ -183,7 +201,7 @@ export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaI
         onSalvo(`Pagamento em dinheiro registrado, aguardando o recibo assinado.${aviso}`)
         return
       }
-      onSalvo(`Lançamento registrado em ${NOME_CONTA[conta]}.${aviso}`)
+      onSalvo(dividido ? `PIX dividido registrado.${aviso}` : `Lançamento registrado em ${NOME_CONTA[conta]}.${aviso}`)
       onClose()
     } catch {
       setErro('Erro de conexão ao registrar. Tente de novo.')
@@ -256,7 +274,7 @@ export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaI
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className={LABEL}>Valor (R$) *</label>
+            <label className={LABEL}>{dividido ? 'Valor total do PIX (R$) *' : 'Valor (R$) *'}</label>
             <input inputMode="decimal" value={valor} onChange={e => editar('valor', e.target.value)}
               placeholder="1.500,00" className={INPUT + ' text-right font-semibold'} />
           </div>
@@ -265,6 +283,16 @@ export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaI
             <input type="date" max={hoje} value={data} onChange={e => editar('data', e.target.value)} className={INPUT} />
           </div>
         </div>
+
+        {opcao === 'pix' && (
+          <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+            <input type="checkbox" checked={dividir} onChange={e => alternarDivisao(e.target.checked)} />
+            {contasDivisao.length > 1 ? 'Este PIX paga mais de uma conta ou teve desconto' : 'Este PIX teve desconto'}
+          </label>
+        )}
+        {dividido && (
+          <PartesPix contas={contasDivisao} abertos={abertos ?? {}} divisao={divisao} valorPix={valor} onMudar={setDivisao} />
+        )}
 
         {opcao === 'pix' && (
           <div>
@@ -316,6 +344,7 @@ export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaI
             {duplicado.por === 'arquivo'
               ? `Esse arquivo de comprovante já foi lançado (lançamento nº ${duplicado.id}). Não dá para lançar de novo.`
               : `O ID da transação PIX lido já está no lançamento nº ${duplicado.id}. Se a leitura errou o ID, corrija ou apague o campo.`}
+            {contasDivisao.length > 1 && ` Se esse PIX pagou mais de uma conta, cancele o nº ${duplicado.id} e lance de novo marcando "Este PIX paga mais de uma conta".`}
           </Erro>
         ) : (
           <p className="text-[11px] text-gray-500">ID da transação alterado; o sistema confere de novo ao salvar.</p>

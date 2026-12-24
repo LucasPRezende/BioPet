@@ -233,7 +233,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 
 ## Etapa 16 — Financeiro das clínicas (aluguel, repasse, comissões e comprovantes)
 
-Cada clínica tem contas separadas, **sem encontro de contas entre elas** (decisão da clínica, 14/12/2026). Telas em `admin/financeiro-clinicas`; regras puras em `src/lib/financeiro-clinicas/regras.ts`; migration `v61`.
+Cada clínica tem contas separadas, **sem encontro de contas entre elas** (decisão da clínica, 14/12/2026; a exceção são os descontos com motivo de um PIX dividido, 16.16). Telas em `admin/financeiro-clinicas`; regras puras em `src/lib/financeiro-clinicas/regras.ts`; migrations `v61` e `v62`.
 
 | # | Regra | Onde | Teste |
 |---|-------|------|-------|
@@ -252,6 +252,7 @@ Cada clínica tem contas separadas, **sem encontro de contas entre elas** (decis
 | 16.13 | Avisos no Dashboard: dinheiro aguardando recibo assinado há 2 dias ou mais; mês de aluguel com valor em aberto que já venceu ou vence em até 5 dias; a partir do dia 5, fechamento do mês anterior sem assinatura para clínica que teve movimento. Falha nesses avisos não derruba os outros alertas. | `alertasFinanceiroClinicas` | 🆕 |
 | 16.14 | Exportação em planilha (CSV para Excel): separador `;`, vírgula decimal, datas dd/mm/aaaa, inclui cancelados e aguardando; célula que começa com `= + - @` é neutralizada (proteção contra fórmula). | `csv.ts`, `exportar` | 🆕 |
 | 16.15 | No portal, a clínica não vê leitura da IA, ID da transação, nomes de quem lançou, observações nem motivo de cancelamento (vê só "Cancelado"); comprovante de outra clínica responde 404. | `financeiroParaPortal`, `clinica/financeiro` | 🆕 |
+| 16.16 | **PIX dividido**: um PIX pode pagar mais de uma conta da clínica, desde que no mesmo sentido (aluguel + comissões; nunca com repasse), e ter **descontos**, cada um com conta, valor e motivo obrigatório. Contas − descontos tem que ser igual ao valor do PIX, centavo por centavo. Vira um grupo: um pagamento por conta (a parte do PIX) e uma linha por desconto, que abate a conta mas não conta como dinheiro pago na semana. Desconto só existe dentro de um PIX. Cancelar uma parte cancela o PIX inteiro. O **motivo do desconto aparece para a clínica** (portal e fechamento); a observação continua interna. | `pix-dividido.ts`, `lancamentos/dividido`, `lancamentos/[id]/cancelar`, migration `v62` | 🆕 |
 
 **⚠️ Pontos para validar**
 - O exame entra no repasse na data do exame. A clínica pediu "no mês do pagamento", mas o sistema não sabe quando o tutor pagou à clínica. Se o tutor costuma pagar depois, é preciso registrar essa data.

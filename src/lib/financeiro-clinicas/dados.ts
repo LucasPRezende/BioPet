@@ -267,7 +267,7 @@ const SELECT_AG_COMISSAO = `${SELECT_AG_BASE},
 export const SELECT_LANCAMENTO = `
   id, clinica_id, conta, tipo, valor, data, forma, status, comprovante_arquivo, comprovante_mime,
   comprovante_sha256, pix_id_transacao, assinado_por, leitura_ia, observacao, criado_por, criado_em,
-  confirmado_em, confirmado_por, cancelado_em, cancelado_por, cancelado_motivo`
+  confirmado_em, confirmado_por, cancelado_em, cancelado_por, cancelado_motivo, grupo_id, grupo_total`
 
 /** Agendamentos que podem ser repasse devido (de uma clínica ou de todas). */
 export async function carregarAgendamentosRepasse(clinicaId?: number): Promise<AgendamentoFinanceiro[]> {
@@ -333,6 +333,7 @@ export function lancamentoView(l: LancamentoRow, nomes: Map<number, string>): La
   return {
     ...l,
     valor: Number(l.valor),
+    grupo_total: l.grupo_total == null ? null : Number(l.grupo_total),
     criado_por_nome:     l.criado_por ? nomes.get(l.criado_por) ?? null : null,
     cancelado_por_nome:  l.cancelado_por ? nomes.get(l.cancelado_por) ?? null : null,
     confirmado_por_nome: l.confirmado_por ? nomes.get(l.confirmado_por) ?? null : null,

@@ -38,7 +38,7 @@ function ModalCancelar({ item, onClose, onFeito }: { item: ItemLancamento; onClo
       })
       if (!res.ok) { setErro(await erroDaResposta(res, 'Erro ao cancelar')); return }
       const j = await res.json().catch(() => ({})) as { aviso?: string }
-      onFeito(`Lançamento cancelado.${j.aviso ? ` ${j.aviso}` : ''}`)
+      onFeito(`${item.grupo_id ? 'PIX dividido cancelado por inteiro' : 'Lançamento cancelado'}.${j.aviso ? ` ${j.aviso}` : ''}`)
     } catch {
       setErro('Erro de conexão. Tente de novo.')
     } finally {
@@ -53,6 +53,12 @@ function ModalCancelar({ item, onClose, onFeito }: { item: ItemLancamento; onClo
           Cancelar <strong>{brl(item.valor)}</strong> ({rotuloForma(item)}) de {fmtData(item.data)} em <strong>{NOME_CONTA[item.conta]}</strong>?
           O lançamento sai do saldo, mas continua no histórico.
         </p>
+        {item.grupo_id && (
+          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            Este lançamento é parte de um PIX dividido de <strong>{brl(item.grupo_total)}</strong>. O PIX inteiro será cancelado:
+            todas as contas e os descontos.
+          </p>
+        )}
         <div>
           <label className={LABEL}>Motivo *</label>
           <input autoFocus value={motivo} onChange={e => setMotivo(e.target.value)} maxLength={500} className={INPUT}
@@ -162,12 +168,14 @@ export default function ListaLancamentos({ itens, mostrarClinica, onAtualizado, 
                     <Link href={`/admin/financeiro-clinicas/${l.clinica_id}`} className="hover:underline">{l.clinica_nome} · </Link>
                   )}
                   {NOME_CONTA[l.conta]} · {rotuloForma(l)}
+                  {l.tipo === 'desconto' && l.observacao && `: ${l.observacao}`}
                 </p>
+                {l.grupo_id && <p className="text-[11px] text-[#8a6e36] font-semibold">Parte de um PIX de {brl(l.grupo_total)}</p>}
                 <p className="text-[11px] text-gray-400">
                   {l.criado_por_nome ? `Lançado por ${l.criado_por_nome}` : 'Lançado'} em {fmtDataHora(l.criado_em)}
                   {l.assinado_por && ` · assinado por ${l.assinado_por}`}
                   {l.pix_id_transacao && ` · ID ${l.pix_id_transacao}`}
-                  {l.observacao && ` · ${l.observacao}`}
+                  {l.tipo !== 'desconto' && l.observacao && ` · ${l.observacao}`}
                 </p>
                 {l.cancelado_em && (
                   <p className="text-[11px] text-orange-600">

@@ -10,11 +10,13 @@
 //   aluguel  → BioPet deve à clínica (contrato cadastrado; só algumas clínicas)
 
 export type Conta = 'repasse' | 'comissao' | 'aluguel'
-export type TipoLancamento = 'pagamento' | 'pagamento_anterior' | 'saldo_inicial'
+export type TipoLancamento = 'pagamento' | 'pagamento_anterior' | 'saldo_inicial' | 'desconto'
 export type FormaPagamento = 'pix' | 'dinheiro'
 export type StatusLancamento = 'confirmado' | 'aguardando_assinatura'
 
 export const CONTAS: readonly Conta[] = ['repasse', 'comissao', 'aluguel'] as const
+/** Tipos de um lançamento avulso. 'desconto' fica fora: só existe dentro de um
+ *  PIX dividido (pix-dividido.ts). */
 export const TIPOS_LANCAMENTO: readonly TipoLancamento[] = ['pagamento', 'pagamento_anterior', 'saldo_inicial'] as const
 export const FORMAS_PAGAMENTO: readonly FormaPagamento[] = ['pix', 'dinheiro'] as const
 
@@ -46,6 +48,10 @@ export interface Lancamento {
   comprovante_arquivo: string | null
   observacao:          string | null
   cancelado_em:        string | null
+  /** PIX dividido: mesmo id em todas as partes e descontos do mesmo PIX. */
+  grupo_id?:           string | null
+  /** Valor total do PIX dividido. */
+  grupo_total?:        number | null
 }
 
 /** Algo devido numa conta: um exame, um mês de aluguel ou o saldo inicial. */
@@ -114,9 +120,10 @@ export function contaNoSaldo(l: Pick<Lancamento, 'status' | 'cancelado_em'>): bo
   return !l.cancelado_em && l.status === 'confirmado'
 }
 
-/** Pagamentos (inclusive os anteriores ao sistema) que abatem a conta. */
+/** O que abate a conta: pagamentos (inclusive os anteriores ao sistema) e
+ *  descontos de um PIX dividido. */
 export function ehPagamento(l: Pick<Lancamento, 'tipo'>): boolean {
-  return l.tipo === 'pagamento' || l.tipo === 'pagamento_anterior'
+  return l.tipo === 'pagamento' || l.tipo === 'pagamento_anterior' || l.tipo === 'desconto'
 }
 
 /** Saldo inicial vira uma cobrança (sempre a primeira da fila de baixa). */
@@ -256,7 +263,7 @@ export function alocarPagamentos(cobrancas: Cobranca[], totalPago: number): Aloc
 
 export interface SaldoConta {
   devido:  number   // soma das cobranças (inclui saldo inicial)
-  pago:    number   // pagamentos confirmados
+  pago:    number   // pagamentos confirmados (e descontos)
   saldo:   number   // devido − pago; negativo = pago a mais (crédito)
   aguardando: number // dinheiro aguardando recibo assinado (fora do saldo)
 }
@@ -406,7 +413,8 @@ export function situacaoAluguel(
   })
   const semana = semanaDe(hoje)
   const pagoNaSemana = reais(lancamentos
-    .filter(l => l.conta === 'aluguel' && ehPagamento(l) && contaNoSaldo(l) && l.data >= semana.inicio && l.data <= semana.fim)
+    // Desconto abate o mês, mas não é dinheiro pago na semana
+    .filter(l => l.conta === 'aluguel' && ehPagamento(l) && l.tipo !== 'desconto' && contaNoSaldo(l) && l.data >= semana.inicio && l.data <= semana.fim)
     .reduce((s, l) => s + centavos(l.valor), 0))
   return {
     meses,
@@ -421,9 +429,11 @@ export function situacaoAluguel(
 
 /** Descrição de um lançamento só pela forma, sem a observação interna
  *  (é o que a clínica vê no portal e no fechamento). */
-export function descricaoBaseLancamento(l: Pick<Lancamento, 'tipo' | 'forma'>): string {
+export function descricaoBaseLancamento(l: Pick<Lancamento, 'tipo' | 'forma' | 'grupo_id'>): string {
   if (l.tipo === 'saldo_inicial') return 'Saldo inicial'
+  if (l.tipo === 'desconto') return 'Desconto'
   if (l.tipo === 'pagamento_anterior') return 'Pagamento anterior ao sistema'
+  if (l.grupo_id) return 'Pagamento PIX (dividido)'
   return l.forma === 'pix' ? 'Pagamento PIX' : 'Pagamento em dinheiro'
 }
 
