@@ -52,6 +52,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 3.5 | Feriado em dia de semana = **dia inteiro especial**; o backend avisa a IA explicitamente. | `infoDiaEspecial` | ✅ |
 | 3.6 | Prazos em "horas úteis" (ex.: laudo em 48h úteis) **pausam** em fim de semana e feriado; dia útil conta 24h corridas. | `horasUteisDesde` | 🆕 |
 | 3.7 | Clínica prefere que a IA diga "indisponível" no horário especial e empurre pro comercial, em vez de oferecer escalar. | memória | — |
+| 3.8 | No portal da clínica, o aviso "Valor especial aplicado" aparece quem quer que pague, e só quando o horário muda mesmo o preço de algum exame marcado. Com a clínica recebendo do tutor, a etapa do horário também mostra o valor sugerido e o repasse já com o preço especial. | `horarioMudaPreco` | 🆕 |
 
 ## Etapa 4 — Preço
 
@@ -85,6 +86,8 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 5.7 | Somente mudança **real** de data/hora na edição pela equipe avisa o tutor no WhatsApp (`"Seu agendamento foi remarcado!"`), a não ser que salve "em silêncio". | `agendamentos/[id]` PATCH | 🆕 |
 | 5.8 | Agendamento vira **concluído** quando o número de laudos alcança o número de exames dele. | `laudos/*` | ⬜ |
 | 5.9 | Teste rápido feito pela própria clínica com o tutor pagando a BioPet → a comissão do teste fica para essa clínica automaticamente. | `clinica/agendamentos` | ⬜ |
+| 5.10 | **Clínica cancela pelo portal** (só `pendente` ou `agendado`, só os dela): avisa os admins no WhatsApp e na tela de Notificações. O tutor é avisado só se o agendamento já estava **confirmado** e o exame ainda não passou. Pagamento já feito segue a 6.9 (`estorno_pendente`). | `clinica/agendamentos/[id]`, `cancelamento-clinica.ts` | 🆕 |
+| 5.11 | Pet novo cadastrado pela clínica grava todos os dados do formulário: espécie, raça, sexo, nascimento, pelagem, castrado e temperamento. | `clinica/agendamentos` | 🆕 |
 
 **Decidido:** 5.A — a clínica contar encaixe como conflito não é intencional, mas não atrapalha: encaixe fica gravado à meia-noite e a clínica não marca nesse horário. Fica como está.
 
@@ -100,7 +103,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 6.6 | Página PIX: só para forma PIX + entrega link; precisa de CPF de 11 dígitos (o do cadastro ou digitado); QR expira na data do exame (ou 24h se já passou). | `pagamentos/criar-pix` | ⬜ |
 | 6.7 | Webhook do Mercado Pago: assinatura HMAC obrigatória; idempotente pelo id do pagamento; marca `pago` + entrega `link`; valor menor que o esperado **só alerta** (não bloqueia). | `pagamentos/webhook` | ⬜ |
 | 6.8 | Confirmação manual (só `a_receber`): tutor → `pago`; clínica → `pago_clinica` + repasse confirmado; vira entrega presencial e expira o link do cartão. | `confirmar-pagamento` | 🆕 |
-| 6.9 | Cancelamento ou falta com pagamento já feito → `estorno_pendente`; gratuito nunca gera estorno. | `faltou`, `agente/cancelar` | 🆕 (falta) |
+| 6.9 | Cancelamento ou falta com pagamento já feito → `estorno_pendente`; gratuito nunca gera estorno. | `faltou`, `agente/cancelar`, `clinica/agendamentos/[id]` | 🆕 (falta, clínica) |
 | 6.10 | No dev o Mercado Pago é sandbox: o PIX não é pagável. | memória | — |
 
 ## Etapa 7 — Falta e revisão

@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { ESPECIES } from '@/lib/especies'
 import { isHorarioEspecial as isHorarioEspecialLib, motivoHorarioEspecial } from '@/lib/feriados'
-import { precoExame } from '@/lib/pricing'
+import { precoExame, horarioMudaPreco } from '@/lib/pricing'
 import { ehAgrupador } from '@/lib/comissao-exame'
 import { normalizeTelefone } from '@/lib/telefone'
 import TelefoneInput from '@/components/TelefoneInput'
@@ -237,6 +237,7 @@ export function AgendamentoForm({ modo, onClose, onCreated, dataPadrao }: Agenda
   const [clinicaId,            setClinicaId]            = useState('')
   const [clinicaComissaoId,    setClinicaComissaoId]    = useState('')
   const [clinicas,             setClinicas]             = useState<{ id: number; nome: string }[]>([])
+  const [minhaClinica,         setMinhaClinica]         = useState('')   // modo clinica: nome de quem está logada
   const [formaPagamento,       setFormaPagamento]       = useState<'pix' | 'cartao'>('pix')
   const [entregaPagamento,     setEntregaPagamento]     = useState<'link' | 'presencial'>('link')
   const [gratuito,             setGratuito]             = useState(false)
@@ -364,6 +365,15 @@ export function AgendamentoForm({ modo, onClose, onCreated, dataPadrao }: Agenda
   const totalSugeridoTutor = gratuito ? 0 : examesSelecionados.reduce(
     (s, e) => s + valorSugeridoExame(e) * quantidadeExame(e.tipo_exame), 0) + valorAcrescimo
 
+  // Aviso do portal: só quando o horário muda mesmo o preço do que foi marcado.
+  const valorEspecialAplicado = horarioMudaPreco(
+    [...examesSelecionados, ...(acrescimoExame && estudosAdicionaisDesc.length > 0 ? [acrescimoExame] : [])],
+    { forma: pagamentoResp === 'clinica' ? 'pix' : formaPagamento, especial },
+  )
+  const nomeClinicaPagadora = modo === 'clinica'
+    ? minhaClinica || 'sua clínica'
+    : clinicas.find(c => String(c.id) === clinicaId)?.nome ?? '—'
+
   // Aviso de estoque: recalcula quando muda a escolha de testes rápidos / PCRs.
   // Falha na consulta só esconde o aviso — nunca atrapalha o agendamento.
   const testesParaEstoque = temTesteRapido ? testeRapidoSelecionados : []
@@ -408,6 +418,7 @@ export function AgendamentoForm({ modo, onClose, onCreated, dataPadrao }: Agenda
     if (modo === 'clinica') {
       fetch('/api/clinica/exames-permitidos').then(r => r.ok ? r.json() : { exames: [] }).then(d => setExamesDisponiveis(d.exames ?? []))
       fetch('/api/clinica/veterinarios').then(r => r.ok ? r.json() : []).then(d => setVets(d ?? []))
+      fetch('/api/clinica/perfil').then(r => r.ok ? r.json() : null).then(d => setMinhaClinica(d?.nome ?? '')).catch(() => {})
     } else {
       fetch('/api/comissoes').then(r => r.ok ? r.json() : []).then((d: {
         tipo_exame: string; duracao_minutos: number | null; varia_por_horario: boolean; permite_multiplo: boolean
@@ -1509,13 +1520,26 @@ export function AgendamentoForm({ modo, onClose, onCreated, dataPadrao }: Agenda
           </label>
         )}
 
+        {horaSelecionada && modo === 'clinica' && valorEspecialAplicado && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+            <p className="text-sm text-amber-700 font-medium">⚠️ Um ou mais exames fora do horário comercial. Valor especial aplicado.</p>
+          </div>
+        )}
+
+        {horaSelecionada && pagamentoResp === 'clinica' && modo === 'clinica' && totalSugeridoTutor > 0 && (
+          <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm space-y-1.5">
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Valores finais</p>
+            <div className="flex justify-between text-gray-600">
+              <span>Sugerido ao tutor (pix)</span><span className="font-medium">{brl(totalSugeridoTutor)}</span>
+            </div>
+            <div className="flex justify-between font-bold text-[#19202d]">
+              <span>Repasse BioPet</span><span>{brl(totalValor)}</span>
+            </div>
+          </div>
+        )}
+
         {horaSelecionada && pagamentoResp === 'tutor' && modo === 'clinica' && (
           <div className="space-y-3">
-            {especial && (
-              <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
-                <p className="text-sm text-amber-700 font-medium">⚠️ Um ou mais exames fora do horário comercial. Valor especial aplicado.</p>
-              </div>
-            )}
             <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm space-y-1.5">
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Valores finais</p>
               {examesSelecionados.map(e => {
@@ -1585,7 +1609,7 @@ export function AgendamentoForm({ modo, onClose, onCreated, dataPadrao }: Agenda
             vetNome           ? { label: 'Veterinário', value: vetNome } : null,
             sedacaoNecessaria ? { label: 'Sedação',     value: '⚠️ Necessária' } : null,
             petInternado      ? { label: 'Internado',   value: '🏥 Sim' } : null,
-            { label: 'Pagamento', value: gratuito ? '🎁 Gratuito' : pagamentoResp === 'clinica' ? `Clínica: ${clinicas.find(c => String(c.id) === clinicaId)?.nome ?? '—'} · Cobrar do tutor: ${brl(totalSugeridoTutor)} · Repasse BioPet: ${brl(totalValor)}` : `Tutor — ${formaPagamento === 'cartao' ? 'Cartão' : 'Pix'} · ${entregaPagamento === 'link' ? 'Link WhatsApp' : 'Presencial'} · ${brl(totalValor)}` },
+            { label: 'Pagamento', value: gratuito ? '🎁 Gratuito' : pagamentoResp === 'clinica' ? `Clínica: ${nomeClinicaPagadora} · Cobrar do tutor: ${brl(totalSugeridoTutor)} · Repasse BioPet: ${brl(totalValor)}` : `Tutor — ${formaPagamento === 'cartao' ? 'Cartão' : 'Pix'} · ${entregaPagamento === 'link' ? 'Link WhatsApp' : 'Presencial'} · ${brl(totalValor)}` },
             modo === 'admin' ? { label: 'Notificar', value: notificar ? '📱 Sim (WhatsApp)' : '🔕 Não' } : null,
             observacoes ? { label: 'Observações', value: observacoes } : null,
           ].filter(Boolean).map(row => (

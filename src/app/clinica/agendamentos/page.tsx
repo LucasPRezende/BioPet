@@ -86,10 +86,17 @@ export default function AgendamentosClinicaPage() {
     return () => window.removeEventListener('focus', onFocus)
   }, [load])
 
-  async function cancelar(id: number) {
-    if (!confirm('Cancelar este agendamento?')) return
+  async function cancelar(id: number, status: string) {
+    const aviso = status === 'agendado'
+      ? 'A BioPet e o responsável pelo pet serão avisados pelo WhatsApp.'
+      : 'A BioPet será avisada.'
+    if (!confirm(`Cancelar este agendamento?\n\n${aviso}`)) return
     setCancelando(id)
-    await fetch(`/api/clinica/agendamentos/${id}`, { method: 'PATCH' })
+    const res = await fetch(`/api/clinica/agendamentos/${id}`, { method: 'PATCH' }).catch(() => null)
+    if (!res?.ok) {
+      const d = await res?.json().catch(() => null)
+      alert(d?.error ?? 'Não foi possível cancelar. Tente novamente.')
+    }
     await load()
     setCancelando(null)
   }
@@ -198,7 +205,7 @@ export default function AgendamentosClinicaPage() {
                       {/* Ação cancelar */}
                       {podeCancelar && (
                         <button
-                          onClick={() => cancelar(ag.id)}
+                          onClick={() => cancelar(ag.id, ag.status)}
                           disabled={cancelando === ag.id}
                           className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 transition disabled:opacity-50"
                         >
