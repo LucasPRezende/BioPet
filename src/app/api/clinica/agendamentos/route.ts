@@ -24,20 +24,7 @@ import {
 } from '@/lib/agendamento-helpers'
 import { formaEfetiva } from '@/lib/pricing'
 import { ehGratuito, ERRO_GRATUIDADE } from '@/lib/gratuidade'
-
-const DIAS_PT = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado']
-
-function formatDataHora(isoStr: string): string {
-  const [datePart, timePart = '00:00'] = isoStr.split('T')
-  const [year, month, day] = datePart.split('-').map(Number)
-  const [hour, minute]     = timePart.split(':').map(Number)
-  const d = new Date(year, month - 1, day, hour, minute)
-  const dd = String(day).padStart(2, '0')
-  const mm = String(month).padStart(2, '0')
-  const hh = String(hour).padStart(2, '0')
-  const minStr = minute > 0 ? `:${String(minute).padStart(2, '0')}` : ''
-  return `${DIAS_PT[d.getDay()]}, ${dd}/${mm} às ${hh}h${minStr}`
-}
+import { formatDataHoraMsg } from '@/lib/cancelamento-clinica'
 
 async function getClinicaSession() {
   const token = (await cookies()).get(CLINICA_COOKIE_NAME)?.value
@@ -75,6 +62,7 @@ export async function POST(request: NextRequest) {
   const {
     telefone, tutor_nome, cpf,
     pet_id, pet_nome, pet_especie, pet_raca,
+    pet_pelagem, pet_nascimento, pet_sexo, pet_castrado, pet_temperamento,
     exames,                     // [{ tipo_exame, duracao_minutos, valor, horario_especial }]
     tipo_exame,                 // fallback single-exam
     data_hora, duracao_minutos,
@@ -231,7 +219,17 @@ export async function POST(request: NextRequest) {
   } else {
     const { data: novoPet, error: errPet } = await supabase
       .from('pets')
-      .insert({ tutor_id: tutorId, nome: pet_nome, especie: pet_especie ?? null, raca: pet_raca ?? null })
+      .insert({
+        tutor_id:        tutorId,
+        nome:            pet_nome,
+        especie:         pet_especie      || null,
+        raca:            pet_raca         || null,
+        pelagem:         pet_pelagem      || null,
+        data_nascimento: pet_nascimento   || null,
+        sexo:            pet_sexo         || null,
+        castrado:        pet_castrado === true,
+        temperamento:    pet_temperamento || null,
+      })
       .select('id, nome')
       .single()
     if (errPet) return NextResponse.json({ error: errPet.message }, { status: 500 })
@@ -314,7 +312,7 @@ export async function POST(request: NextRequest) {
     `Pet: ${petNomeFinal}`,
     `Resp. Legal: ${tutor_nome ?? 'Desconhecido'} — ${telNorm}`,
     `Exame(s): ${tipoExameLabel}`,
-    `Data/Hora: ${formatDataHora(data_hora)}`,
+    `Data/Hora: ${formatDataHoraMsg(data_hora)}`,
     `Vet responsável: ${vetNome}`,
     sedacao_necessaria ? '⚠️ Sedação necessária' : null,
     pet_internado      ? '🏥 Pet internado na clínica' : null,

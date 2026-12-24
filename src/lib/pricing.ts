@@ -83,6 +83,18 @@ export function precoExame(
     : (p.valor_pix    ?? 0)
 }
 
+/**
+ * O horário especial muda mesmo o preço de algum destes exames? Bioquímica,
+ * hemograma etc. não variam por horário: neles o aviso de valor especial seria falso.
+ */
+export function horarioMudaPreco(
+  exames: PrecoExame[],
+  { forma, especial }: { forma: FormaPagamento; especial: boolean },
+): boolean {
+  return especial && exames.some(e =>
+    precoExame(e, { forma, especial: true }) !== precoExame(e, { forma, especial: false }))
+}
+
 /** Sub-exame de bioquímica com preços fixos (não variam por horário). */
 export interface SubExameBioquimica {
   valor_pix: number

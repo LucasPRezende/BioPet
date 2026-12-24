@@ -2,6 +2,18 @@ import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { supabase } from '@/lib/supabase'
 import { parseClinicaSession, CLINICA_COOKIE_NAME } from '@/lib/clinica-auth'
+import { sendWhatsAppText } from '@/lib/evolution'
+import { normalizeTelefone } from '@/lib/telefone'
+import {
+  deveAvisarTutor,
+  mensagemCancelamentoEquipe,
+  mensagemCancelamentoTutor,
+  statusPagamentoAoCancelar,
+} from '@/lib/cancelamento-clinica'
+
+const CANCELAVEIS = ['pendente', 'agendado']
+
+const um = <T,>(x: T | T[] | null | undefined): T | null => (Array.isArray(x) ? x[0] : x) ?? null
 
 export async function PATCH(
   _request: NextRequest,
@@ -19,22 +31,64 @@ export async function PATCH(
   // Verifica se o agendamento pertence a esta clínica
   const { data: ag } = await supabase
     .from('agendamentos')
-    .select('id, status, clinica_id')
+    .select('id, status, clinica_id, tipo_exame, data_hora, status_pagamento, forma_pagamento, tutores(nome, telefone), pets(nome), clinicas!agendamentos_clinica_id_fkey(nome)')
     .eq('id', agId)
     .eq('clinica_id', session.clinicaId)
     .single()
 
   if (!ag) return NextResponse.json({ error: 'Agendamento não encontrado.' }, { status: 404 })
-  if (!['pendente', 'agendado'].includes(ag.status)) {
+  if (!CANCELAVEIS.includes(ag.status)) {
     return NextResponse.json({ error: 'Apenas agendamentos pendentes ou confirmados podem ser cancelados.' }, { status: 400 })
   }
 
-  const { error } = await supabase
+  // O filtro pelo status lido evita avisar duas vezes (duplo clique) e cancelar
+  // por cima de uma mudança feita pela equipe no meio do caminho.
+  const statusPagamento = statusPagamentoAoCancelar(ag.status_pagamento, ag.forma_pagamento)
+  const { data: atualizado, error } = await supabase
     .from('agendamentos')
-    .update({ status: 'cancelado' })
+    .update({ status: 'cancelado', status_pagamento: statusPagamento })
     .eq('id', agId)
+    .eq('status', ag.status)
+    .select('id')
+    .maybeSingle()
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (!atualizado) {
+    return NextResponse.json({ error: 'O agendamento acabou de mudar. Atualize a página e tente de novo.' }, { status: 409 })
+  }
 
-  return NextResponse.json({ sucesso: true })
+  const tutor = um<{ nome: string | null; telefone: string | null }>(ag.tutores)
+  const pet   = um<{ nome: string }>(ag.pets)
+  const dados = {
+    clinica:  um<{ nome: string }>(ag.clinicas)?.nome ?? 'parceira',
+    pet:      pet?.nome ?? '—',
+    exames:   ag.tipo_exame ?? '—',
+    dataHora: ag.data_hora,
+    estorno:  statusPagamento === 'estorno_pendente',
+  }
+
+  await supabase.from('notificacoes').insert({
+    telefone:       tutor?.telefone ?? 'desconhecido',
+    nome_tutor:     tutor?.nome ?? null,
+    motivo:         'cancelamento',
+    tipo_evento:    'cancelamento',
+    agendamento_id: agId,
+  })
+
+  // O tutor vai primeiro para a mensagem da equipe dizer se ele foi mesmo avisado.
+  const tutorAvisado = tutor?.telefone && deveAvisarTutor(ag.status, ag.data_hora)
+    ? await sendWhatsAppText(normalizeTelefone(tutor.telefone.replace(/\D/g, '')), mensagemCancelamentoTutor(dados))
+    : false
+
+  const msgEquipe = mensagemCancelamentoEquipe({
+    ...dados,
+    tutorNome:      tutor?.nome ?? null,
+    tutorTelefone:  tutor?.telefone ?? null,
+    statusAnterior: ag.status,
+    tutorAvisado,
+  })
+  const admins = [process.env.ADMIN_WHATSAPP_1, process.env.ADMIN_WHATSAPP_2].filter(Boolean) as string[]
+  await Promise.all(admins.map(num => sendWhatsAppText(num, msgEquipe)))
+
+  return NextResponse.json({ sucesso: true, tutor_avisado: tutorAvisado })
 }
