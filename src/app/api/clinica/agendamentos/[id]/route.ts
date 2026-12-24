@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { supabase } from '@/lib/supabase'
 import { parseClinicaSession, CLINICA_COOKIE_NAME } from '@/lib/clinica-auth'
 import { sendWhatsAppText } from '@/lib/evolution'
+import { encerrarLinkPagamento } from '@/lib/agendamento-helpers'
 import { normalizeTelefone } from '@/lib/telefone'
 import {
   deveAvisarTutor,
@@ -56,6 +57,8 @@ export async function PATCH(
   if (!atualizado) {
     return NextResponse.json({ error: 'O agendamento acabou de mudar. Atualize a página e tente de novo.' }, { status: 409 })
   }
+
+  await encerrarLinkPagamento(agId)
 
   const tutor = um<{ nome: string | null; telefone: string | null }>(ag.tutores)
   const pet   = um<{ nome: string }>(ag.pets)

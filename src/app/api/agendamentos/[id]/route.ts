@@ -4,7 +4,7 @@ import { ehAgrupador, num } from '@/lib/comissao-exame'
 import { carregarComissoes } from '@/lib/comissao-exame-db'
 import { parseSystemSession, SESSION_COOKIE_NAME } from '@/lib/system-auth'
 import { sendWhatsAppText } from '@/lib/evolution'
-import { recalcularTotal, reprecificarAgendamento, reconciliarLinkPagamento, mesmaDataHoraAgendamento, type EstadoPagamento } from '@/lib/agendamento-helpers'
+import { recalcularTotal, reprecificarAgendamento, reconciliarLinkPagamento, encerrarLinkPagamento, mesmaDataHoraAgendamento, type EstadoPagamento } from '@/lib/agendamento-helpers'
 import { normalizeTelefone } from '@/lib/telefone'
 
 const DIAS_PT = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado']
@@ -214,6 +214,8 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
 
     if (mudouPagamento) await reconciliarLinkPagamento(Number(params.id), a, d)
   }
+
+  if (status === 'cancelado' || status === 'faltou') await encerrarLinkPagamento(Number(params.id))
 
   // Notifica tutor SOMENTE quando data/hora realmente mudou — a menos que o admin peça silêncio
   const dataHoraMudou =
