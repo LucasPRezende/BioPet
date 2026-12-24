@@ -506,7 +506,7 @@ describe('fechamento mensal', () => {
     await FECHAMENTO_PDF(getReq(`${URL_BASE}/clinica/7/fechamento?mes=2026-11`), { params: { id: '7' } })
     const d = fechamentos[0] as { contas: { conta: string; linhas: { descricao: string }[] }[] }
     expect(JSON.stringify(d)).not.toContain('Nota interna')
-    expect(d.contas[0].linhas.map(l => l.descricao)).toEqual(['Saldo inicial', 'Pagamento PIX'])
+    expect(d.contas[0].linhas.map(l => l.descricao)).toEqual(['Saldo inicial', 'Pagamento']) // o "PIX nº 1" vai à parte (16.17)
   })
 
   it('GET com mês futuro → 400', async () => {

@@ -103,7 +103,6 @@ function contaRepasse(p: Partial<FechamentoContaData> = {}): FechamentoContaData
       { data: '2026-12-02', descricao: 'Ultrassom — Pet Teste', tipo: 'cobranca', valor: 200, saldo: 300 },
       { data: '2026-12-05', descricao: 'Pagamento PIX', tipo: 'pagamento', valor: 150, saldo: 150 },
       { data: '2026-12-08', descricao: 'Pagamento em dinheiro', tipo: 'aguardando', valor: 777.77, saldo: 150 },
-      { data: '2026-12-09', descricao: 'Pagamento lançado errado', tipo: 'cancelado', valor: 888.88, saldo: 150 },
     ],
     saldoFinal: 150,
     ...p,
@@ -176,7 +175,7 @@ describe('fechamento mensal da clínica', () => {
     expect(pag).toMatch(/data-col="pagamento">R\$\s150,00</)
   })
 
-  it('aguardando e cancelado aparecem marcados, sem saldo próprio', () => {
+  it('dinheiro aguardando recibo aparece marcado, sem saldo próprio', () => {
     const html = montarHtmlFechamentoClinica(fechamento())
     const ag = linhaDoTipo(html, 'aguardando')
     expect(ag).toContain('class="inativa aguardando"')
@@ -186,20 +185,15 @@ describe('fechamento mensal da clínica', () => {
     expect(ag).not.toContain('data-col="cobranca"')
     expect(ag).not.toContain('data-col="pagamento"')
     // valor do dinheiro aguardando fica na coluna Pagamento (não entre Cobrança e Pagamento)
-    expect(ag).toMatch(/data-col-inativo="pagamento"><span class="valor-inativo">R\$\s777,77/)
-
-    const can = linhaDoTipo(html, 'cancelado')
-    expect(can).toContain('class="inativa cancelado"')
-    expect(can).toContain('(cancelado)')
-    expect(can).toContain('data-saldo="fora">—<')
+    expect(ag).toMatch(/data-col-inativo="pagamento">R\$\s777,77/)
   })
 
-  it('saldo final destacado é o informado (aguardando/cancelado não entram)', () => {
+  it('saldo final destacado é o informado (aguardando não entra)', () => {
     const html = montarHtmlFechamentoClinica(fechamento())
     const bloco = html.match(/data-conta="repasse"[\s\S]*?<\/section>/)?.[0] ?? ''
     expect(bloco).toContain('<tr class="final">')
     expect(bloco).toMatch(/Saldo final — Clínica deve à BioPet[\s\S]*?data-saldo-final>R\$\s150,00</)
-    expect(bloco).not.toMatch(/R\$\s(?:927,77|1\.038,88|-738,88)/)
+    expect(bloco).not.toMatch(/R\$\s(?:927,77|-627,77)/)
   })
 
   it('saldo negativo vira crédito e zero vira quitado', () => {

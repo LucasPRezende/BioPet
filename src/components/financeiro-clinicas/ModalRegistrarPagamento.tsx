@@ -16,11 +16,12 @@ import { AVISO_FALHA_LEITURA, type ContextoAvaliacao } from '@/lib/financeiro-cl
 import type { LeituraComprovante } from '@/lib/financeiro-clinicas/leitura-comprovante'
 import { contasDoMesmoSentido } from '@/lib/financeiro-clinicas/pix-dividido'
 import {
-  NOTA_EXAMES_PENDENTES, TIPOS_ARQUIVO, avisosDaLeitura, brl, duplicidadeBloqueia, duplicidadeDaResposta, fmtData,
+  ANEXO_VAZIO, NOTA_EXAMES_PENDENTES, TIPOS_ARQUIVO, enviarAnexoExtra, avisosDaLeitura, brl, duplicidadeBloqueia, duplicidadeDaResposta, fmtData,
   controleDeRequisicoes, mesclarLeitura, opcoesDaConta, prepararLancamento, prepararPixDividido, urlRecibo, valorParaCampo,
   type CampoLido, type CamposLidos, type Duplicidade, type FormPixDividido, type OpcaoPagamento,
 } from './util'
 import PartesPix from './PartesPix'
+import CampoAnexoExtra from './CampoAnexoExtra'
 import { BTN_PRIMARIO, BTN_SECUNDARIO, Erro, INPUT, LABEL, Modal, erroDaResposta } from './ui'
 
 const OPCOES: { id: OpcaoPagamento; titulo: string; explicacao: string }[] = [
@@ -76,6 +77,7 @@ export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaI
   const [lendo,       setLendo]       = useState(false)
   const [dividir,     setDividir]     = useState(false)
   const [divisao,     setDivisao]     = useState<Pick<FormPixDividido, 'partes' | 'descontos'>>({ partes: {}, descontos: [] })
+  const [extra,       setExtra]       = useState(ANEXO_VAZIO)
   const [salvando,    setSalvando]    = useState(false)
   const [erro,        setErro]        = useState('')
   // Dinheiro salvo aguardando assinatura: segunda tela com o recibo
@@ -179,6 +181,8 @@ export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaI
           opcao, conta, valor, data, observacao, pixId, assinadoPor, temArquivo: usaArquivo && !!arquivo,
         }, clinicaId, hoje)
     if (p.erro !== null) { setErro(p.erro); return }
+    const temExtra = opcao === 'pix' && !!extra.arquivo
+    if (temExtra && !extra.descricao.trim()) { setErro('Diga o que é o anexo extra.'); return }
 
     const fd = new FormData()
     for (const [k, v] of Object.entries(p.campos)) if (v !== undefined) fd.append(k, v)
@@ -188,14 +192,20 @@ export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaI
     setSalvando(true)
     try {
       const res = await fetch(`/api/admin/financeiro-clinicas/lancamentos${dividido ? '/dividido' : ''}`, { method: 'POST', body: fd })
-      const j = await res.json().catch(() => ({})) as { error?: string; duplicado_id?: number; id?: number; status?: string; aviso?: string }
+      const j = await res.json().catch(() => ({})) as { error?: string; duplicado_id?: number; id?: number; ids?: number[]; status?: string; aviso?: string }
       if (!res.ok) {
         setErro(j.duplicado_id
           ? `${j.error ?? 'Esse comprovante já foi lançado.'} (lançamento nº ${j.duplicado_id})`
           : j.error ?? `Erro ao registrar (erro ${res.status}).`)
         return
       }
-      const aviso = j.aviso ? ` ${j.aviso}` : ''
+      let aviso = j.aviso ? ` ${j.aviso}` : ''
+      const novoId = j.id ?? j.ids?.[0]
+      if (temExtra && novoId) {
+        // O pagamento já está salvo: falha aqui vira aviso, não erro
+        const falha = await enviarAnexoExtra(novoId, extra)
+        if (falha) aviso += ` ⚠ O anexo extra não foi guardado (${falha}) Anexe de novo na aba Comprovantes.`
+      }
       if (j.status === 'aguardando_assinatura' && j.id) {
         setReciboId(j.id)
         onSalvo(`Pagamento em dinheiro registrado, aguardando o recibo assinado.${aviso}`)
@@ -301,6 +311,8 @@ export default function ModalRegistrarPagamento({ clinicaId, clinicaNome, contaI
               placeholder="Preenchido pela leitura do comprovante (pode editar)" />
           </div>
         )}
+
+        {opcao === 'pix' && <CampoAnexoExtra anexo={extra} onMudar={setExtra} opcional />}
 
         {opcao === 'dinheiro' && (
           <div className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 space-y-3">

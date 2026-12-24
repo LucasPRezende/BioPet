@@ -8,6 +8,11 @@ import {
   logoDataUri,
   CSS_BASE_FINANCEIRO,
 } from './generate-recibo-dinheiro-pdf'
+import { NOME_CONTA } from './financeiro-clinicas/regras'
+import type { PagamentoNumerado } from './financeiro-clinicas/pagamentos-numerados'
+import {
+  desenharComprovantesPdf, prepararFolhas, type ComprovanteAnexo, type FolhaComprovante,
+} from './fechamento-comprovantes'
 
 // Fechamento mensal da clínica: extrato de cada conta (repasse, comissões,
 // aluguel) na competência, para a clínica conferir, assinar e devolver.
@@ -16,13 +21,25 @@ import {
 // colunas de data/valor nunca quebram nem encolhem; só a descrição quebra
 // linha. Assim um texto comprido não empurra os valores para fora da folha
 // (bug do relatório de repasse, commit 7772932).
+//
+// Cada pagamento leva o número dele ("PIX nº 3"). Na versão com comprovantes
+// (16.17), depois das assinaturas vêm o quadro dos pagamentos do mês e uma folha
+// por comprovante, com links internos: número → comprovante → de volta.
 
 export interface FechamentoContaData {
   conta: 'repasse' | 'comissao' | 'aluguel'
   titulo: string            // NOME_CONTA
   sentido: string           // 'Clínica deve à BioPet' / 'BioPet deve à clínica'
   saldoAnterior: number
-  linhas: { data: string; descricao: string; tipo: 'cobranca' | 'pagamento' | 'aguardando' | 'cancelado'; valor: number; saldo: number }[]
+  linhas: {
+    data: string
+    descricao: string
+    tipo: 'cobranca' | 'pagamento' | 'aguardando'
+    valor: number
+    saldo: number
+    /** Pagamento numerado a que a linha pertence. */
+    pagamento?: PagamentoNumerado
+  }[]
   saldoFinal: number
 }
 
@@ -44,12 +61,6 @@ export function competenciaPorExtenso(competencia: string): string {
   return mes ? `${mes} de ${m[1]}` : String(competencia)
 }
 
-/** Rótulo das linhas que aparecem no extrato mas não mexem no saldo. */
-export const ROTULO_LINHA_INATIVA = {
-  aguardando: 'aguardando recibo assinado',
-  cancelado:  'cancelado',
-} as const
-
 /** Contas com mais linhas que isso começam em página nova (quebra limpa). */
 const LINHAS_CONTA_LONGA = 12
 
@@ -64,18 +75,44 @@ function valorSaldo(n: number): string {
   return escHtml(formatarBRL(n))
 }
 
-function linhaHtml(l: FechamentoContaData['linhas'][number]): string {
+/** "Aluguel R$ 509,58 + Comissões R$ 816,05" */
+function partesTexto(p: PagamentoNumerado): string {
+  return p.partes.map(x => `${NOME_CONTA[x.conta]} ${formatarBRL(x.valor)}`).join(' + ')
+}
+
+/** Descrição com o número do pagamento (clicável quando há comprovantes). */
+function descricaoHtml(l: FechamentoContaData['linhas'][number], links: LinksComprovantes | null): string {
+  const p = l.pagamento
+  if (!p) return escHtml(l.descricao)
+  const numero = links
+    ? `<a class="ref" href="#comp-${p.ancora}"${links.ancoraDaLinha(p)}>${escHtml(p.rotulo)}</a>`
+    : `<b class="ref">${escHtml(p.rotulo)}</b>`
+  const eParte = p.dividido && l.tipo === 'pagamento' && !l.descricao.startsWith('Desconto')
+  const separador = p.forma === 'pix' && !l.descricao.startsWith('Desconto') ? ' ' : ' · '
+  const detalhe = eParte
+    ? `<div class="detalhe">parte do PIX de ${escHtml(formatarBRL(p.total))}${p.partes.length > 1 ? ` (${escHtml(partesTexto(p))})` : ''}</div>`
+    : ''
+  return `${escHtml(l.descricao)}${separador}${numero}${detalhe}`
+}
+
+/** Links do extrato para as folhas; a primeira linha de cada pagamento é o destino do "voltar". */
+class LinksComprovantes {
+  private vistas = new Set<string>()
+  ancoraDaLinha(p: PagamentoNumerado): string {
+    if (this.vistas.has(p.ancora)) return ''
+    this.vistas.add(p.ancora)
+    return ` id="linha-${p.ancora}"`
+  }
+}
+
+function linhaHtml(l: FechamentoContaData['linhas'][number], links: LinksComprovantes | null): string {
   const data = `<td class="c-data num">${escHtml(dataBR(l.data))}</td>`
-  if (l.tipo === 'aguardando' || l.tipo === 'cancelado') {
-    // Fora do saldo: valor numa célula só, riscado se cancelado, e saldo "—".
-    const rotulo = ROTULO_LINHA_INATIVA[l.tipo]
-    return `<tr class="inativa ${l.tipo}" data-tipo="${l.tipo}">
+  if (l.tipo === 'aguardando') {
+    // Dinheiro aguardando recibo: fora do saldo ("—"), em cinza na coluna Pagamento.
+    return `<tr class="inativa aguardando" data-tipo="aguardando">
       ${data}
-      <td class="c-desc">${escHtml(l.descricao)} <span class="rotulo">(${rotulo})</span></td>
-      ${l.tipo === 'aguardando'
-        // Dinheiro aguardando recibo é sempre um pagamento: fica na coluna Pagamento, em cinza.
-        ? `<td class="c-valor num"></td><td class="c-valor num" data-col-inativo="pagamento"><span class="valor-inativo">${escHtml(formatarBRL(l.valor))}</span></td>`
-        : `<td class="c-valor num" colspan="2"><span class="valor-inativo">${escHtml(formatarBRL(l.valor))}</span></td>`}
+      <td class="c-desc">${escHtml(l.descricao)} <span class="rotulo">(aguardando recibo assinado)</span></td>
+      <td class="c-valor num"></td><td class="c-valor num" data-col-inativo="pagamento">${escHtml(formatarBRL(l.valor))}</td>
       <td class="c-saldo num" data-saldo="fora">—</td>
     </tr>`
   }
@@ -83,17 +120,17 @@ function linhaHtml(l: FechamentoContaData['linhas'][number]): string {
   const pagamento = l.tipo === 'pagamento' ? escHtml(formatarBRL(l.valor)) : ''
   return `<tr data-tipo="${escHtml(l.tipo)}">
       ${data}
-      <td class="c-desc">${escHtml(l.descricao)}</td>
+      <td class="c-desc">${descricaoHtml(l, links)}</td>
       <td class="c-valor num" data-col="cobranca">${cobranca}</td>
       <td class="c-valor num" data-col="pagamento">${pagamento}</td>
       <td class="c-saldo num" data-saldo="${escHtml(l.saldo)}">${valorSaldo(l.saldo)}</td>
     </tr>`
 }
 
-function contaHtml(conta: FechamentoContaData, indice: number): string {
+function contaHtml(conta: FechamentoContaData, indice: number, links: LinksComprovantes | null): string {
   const longa = indice > 0 && conta.linhas.length > LINHAS_CONTA_LONGA
   const corpo = conta.linhas.length
-    ? conta.linhas.map(linhaHtml).join('\n')
+    ? conta.linhas.map(l => linhaHtml(l, links)).join('\n')
     : `<tr class="vazia"><td colspan="5">Nenhum lançamento nesta competência.</td></tr>`
 
   return `<section class="conta${longa ? ' conta-longa' : ''}" data-conta="${escHtml(conta.conta)}">
@@ -146,7 +183,62 @@ function resumoHtml(d: FechamentoClinicaData): string {
 </section>`
 }
 
-export function montarHtmlFechamentoClinica(d: FechamentoClinicaData): string {
+/** Quadro dos pagamentos do mês, para conferir com o extrato do banco. */
+function quadroHtml(pagamentos: PagamentoNumerado[]): string {
+  const linhas = pagamentos.map(p => `<tr>
+      <td class="c-desc"><a class="ref" href="#comp-${p.ancora}">${escHtml(p.rotulo)}</a></td>
+      <td class="c-data num">${escHtml(dataBR(p.data))}</td>
+      <td class="c-desc">${p.quemPaga === 'clinica' ? 'Clínica' : 'BioPet'}</td>
+      <td class="c-desc">${escHtml(partesTexto(p))}${p.descontos.map(x =>
+        `<div class="detalhe">Desconto em ${escHtml(NOME_CONTA[x.conta])}: ${escHtml(x.motivo)}, ${escHtml(formatarBRL(x.valor))}</div>`).join('')}</td>
+      <td class="c-valor num">${escHtml(formatarBRL(p.total))}</td>
+    </tr>`).join('\n')
+  return `<section class="quadro" data-bloco="quadro">
+  <h2>Pagamentos do mês</h2>
+  <p class="nota">Um pagamento por linha, com o valor que saiu do banco ou do caixa. Clique no número para ver o comprovante.</p>
+  <table class="extrato">
+    <colgroup><col style="width:24mm" /><col style="width:21mm" /><col style="width:24mm" /><col /><col style="width:30mm" /></colgroup>
+    <thead><tr><th>Nº</th><th>Data</th><th>Quem pagou</th><th>Para onde foi</th><th class="dir">Valor</th></tr></thead>
+    <tbody>${linhas || '<tr class="vazia"><td colspan="5">Nenhum pagamento nesta competência.</td></tr>'}</tbody>
+  </table>
+</section>`
+}
+
+/** Uma folha = exatamente uma página (desenharComprovantesPdf conta com isso). */
+function folhaHtml(f: FolhaComprovante): string {
+  const p = f.pagamento
+  return `<section class="folha"${f.pagina === 1 && !f.extra ? ` id="comp-${p.ancora}"` : ''} data-folha="${p.ancora}">
+  <div class="folha-cab">
+    <div class="folha-tit"><b>${escHtml(p.rotulo)}</b><span class="num">${escHtml(dataBR(p.data))} · ${escHtml(formatarBRL(p.total))}</span></div>
+    <div class="folha-sub">${escHtml(f.extra ? `Anexo: ${f.extra}` : partesTexto(p))}${f.paginas > 1 ? ` · página ${f.pagina} de ${f.paginas}` : ''}</div>
+    <a href="#linha-${p.ancora}">← Voltar ao extrato</a>
+    ${f.aviso ? `<div class="folha-aviso">${escHtml(f.aviso)}</div>` : ''}
+  </div>
+  <div class="folha-area">${f.imagem ? `<img src="${f.imagem}" alt="" />` : ''}</div>
+</section>`
+}
+
+const CSS_COMPROVANTES = `
+  .quadro{ break-before:page; page-break-before:always; }
+  .quadro h2{ margin:0; font-size:13pt; }
+  .quadro .nota{ margin:1mm 0 3mm 0; font-size:8pt; color:#6B7280; }
+  .quadro .c-valor{ font-weight:700; }
+  .folha{ break-before:page; page-break-before:always; break-inside:avoid; height:266mm; }
+  .folha-cab{ height:30mm; border-bottom:1px solid #E6E1D6; }
+  .folha-tit{ display:flex; justify-content:space-between; font-size:13pt; font-weight:700; }
+  .folha-sub{ margin:1mm 0; font-size:9pt; color:#4B5563; }
+  .folha-cab a{ font-size:8.5pt; }
+  .folha-aviso{ margin-top:1.5mm; font-size:9pt; font-weight:600; color:#92400E; }
+  .folha-area{ height:233mm; margin-top:2mm; text-align:center; }
+  .folha-area img{ max-width:100%; max-height:233mm; }
+`
+
+export function montarHtmlFechamentoClinica(
+  d: FechamentoClinicaData,
+  /** Só na versão com comprovantes. */
+  anexos?: { pagamentos: PagamentoNumerado[]; folhas: FolhaComprovante[] },
+): string {
+  const links = anexos ? new LinksComprovantes() : null
   const logo = logoDataUri()
   const competencia = competenciaPorExtenso(d.competencia)
 
@@ -186,11 +278,12 @@ export function montarHtmlFechamentoClinica(d: FechamentoClinicaData): string {
   table.extrato .dir, table.extrato .c-valor, table.extrato .c-saldo{ text-align:right; }
   .c-data, .c-valor, .c-saldo{ white-space:nowrap; }
   .c-desc{ overflow-wrap:anywhere; word-break:break-word; }
+  .ref{ font-weight:600; white-space:nowrap; }
+  a{ color:#8a6e36; }
+  .detalhe{ font-size:7.5pt; color:#6B7280; }
   tr.anterior td{ background:#F6F3EC; font-style:italic; color:#374151; }
   tr.inativa td{ color:#9CA3AF; font-style:italic; }
   tr.inativa .rotulo{ font-size:7.5pt; }
-  tr.cancelado .valor-inativo{ text-decoration:line-through; }
-  tr.inativa .c-valor{ text-align:center; }
   tr.vazia td{ color:#6B7280; font-style:italic; text-align:center; }
   tr.final td{ background:#FBF6EA; border-top:1.5px solid #C9A96A; border-bottom:1.5px solid #C9A96A;
     font-weight:700; font-size:10pt; color:#19202d; }
@@ -212,6 +305,7 @@ export function montarHtmlFechamentoClinica(d: FechamentoClinicaData): string {
   .assinatura .linha{ border-top:1px solid #19202d; padding-top:1.5mm; font-weight:600; overflow-wrap:anywhere; }
   .assinatura .campo{ margin-top:2.5mm; color:#374151; white-space:nowrap; }
   .emissao{ margin-top:4mm; font-size:7.5pt; color:#6B7280; text-align:right; }
+  ${anexos ? CSS_COMPROVANTES : ''}
 </style>
 </head>
 <body>
@@ -228,7 +322,7 @@ export function montarHtmlFechamentoClinica(d: FechamentoClinicaData): string {
     </div>
   </div>
 
-  ${d.contas.map(contaHtml).join('\n')}
+  ${d.contas.map((c, i) => contaHtml(c, i, links)).join('\n')}
 
   ${resumoHtml(d)}
 
@@ -247,6 +341,7 @@ export function montarHtmlFechamentoClinica(d: FechamentoClinicaData): string {
   </div>
   <p class="emissao num">Emitido em ${escHtml(dataHoraEmissao(d.emitido_em))}</p>
   </section>
+  ${anexos ? quadroHtml(anexos.pagamentos) + anexos.folhas.map(folhaHtml).join('\n') : ''}
 </article>
 </body>
 </html>`
@@ -254,8 +349,13 @@ export function montarHtmlFechamentoClinica(d: FechamentoClinicaData): string {
 
 // ── PDF ──────────────────────────────────────────────────────────────────────
 
-export async function gerarFechamentoClinicaPDF(d: FechamentoClinicaData): Promise<Buffer> {
-  const html = montarHtmlFechamentoClinica(d)
+/** Foto de celular pesa vários MB: reduz no próprio navegador antes de imprimir. */
+const MAX_LADO_FOTO = 1600
+
+export async function gerarFechamentoClinicaPDF(d: FechamentoClinicaData, comprovantes?: ComprovanteAnexo[]): Promise<Buffer> {
+  const folhas = comprovantes ? await prepararFolhas(comprovantes) : []
+  const html = montarHtmlFechamentoClinica(
+    d, comprovantes ? { pagamentos: comprovantes.filter(c => !c.extra).map(c => c.pagamento), folhas } : undefined)
   const rodape = `<div style="width:100%;font-size:7px;color:#6B7280;padding:0 12mm;display:flex;justify-content:space-between;font-family:Arial,sans-serif;">
     <span>${escHtml(d.clinica_nome)} · ${escHtml(competenciaPorExtenso(d.competencia))}</span>
     <span>Página <span class="pageNumber"></span> de <span class="totalPages"></span></span>
@@ -266,6 +366,20 @@ export async function gerarFechamentoClinicaPDF(d: FechamentoClinicaData): Promi
     const page = await browser.newPage()
     await configureSafePdfPage(page)
     await setPdfContent(page, html)
+    if (folhas.some(f => f.imagem)) {
+      await page.evaluate(async (max: number) => {
+        for (const img of Array.from(document.querySelectorAll<HTMLImageElement>('.folha-area img'))) {
+          const escala = max / Math.max(img.naturalWidth, img.naturalHeight)
+          if (!(escala < 1)) continue
+          const c = document.createElement('canvas')
+          c.width = Math.round(img.naturalWidth * escala)
+          c.height = Math.round(img.naturalHeight * escala)
+          c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+          img.src = c.toDataURL('image/jpeg', 0.85)
+          await img.decode()
+        }
+      }, MAX_LADO_FOTO)
+    }
     const pdf = await page.pdf({
       format:              'A4',
       printBackground:     true,
@@ -274,7 +388,7 @@ export async function gerarFechamentoClinicaPDF(d: FechamentoClinicaData): Promi
       headerTemplate:      '<span></span>',
       footerTemplate:      rodape,
     })
-    return Buffer.from(pdf)
+    return await desenharComprovantesPdf(Buffer.from(pdf), folhas)
   } finally {
     await browser.close()
   }

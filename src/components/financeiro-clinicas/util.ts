@@ -162,6 +162,7 @@ export function acoesDoLancamento(l: Pick<LancamentoView, 'tipo' | 'forma' | 'st
     verComprovante:  l.tem_comprovante,
     imprimirRecibo:  ativo && dinheiro,
     anexarAssinado:  ativo && dinheiro && l.status === 'aguardando_assinatura',
+    anexarExtra:     ativo && (l.tipo === 'pagamento' || l.tipo === 'pagamento_anterior'),
     cancelar:        ativo,
   }
 }
@@ -466,8 +467,32 @@ export function urlExportar(inicio: string, fim: string, clinicaId?: number | st
 }
 
 export const urlComprovante = (id: number) => `${BASE}/lancamentos/${id}/comprovante`
+export const urlAnexoExtra = (id: number, arquivo: string) => `${BASE}/lancamentos/${id}/anexos${query({ arquivo })}`
+
+export interface NovoAnexo { arquivo: File | null; descricao: string; paraClinica: boolean }
+export const ANEXO_VAZIO: NovoAnexo = { arquivo: null, descricao: '', paraClinica: false }
+
+/** Envia um anexo extra; devolve a mensagem de erro, ou null se deu certo. */
+export async function enviarAnexoExtra(id: number, a: NovoAnexo): Promise<string | null> {
+  if (!a.arquivo) return 'Escolha a foto ou o PDF.'
+  if (!a.descricao.trim()) return 'Diga o que é o anexo.'
+  const fd = new FormData()
+  fd.append('arquivo', a.arquivo)
+  fd.append('descricao', a.descricao.trim())
+  if (a.paraClinica) fd.append('para_clinica', '1')
+  try {
+    const res = await fetch(`${BASE}/lancamentos/${id}/anexos`, { method: 'POST', body: fd })
+    if (res.ok) return null
+    const j = await res.json().catch(() => ({})) as { error?: string }
+    return j.error ?? `Erro ao anexar (erro ${res.status}).`
+  } catch {
+    return 'Erro de conexão. Tente de novo.'
+  }
+}
+
 export const urlRecibo = (id: number) => `${BASE}/lancamentos/${id}/recibo`
-export const urlFechamentoPdf = (clinicaId: number, mes: string) => `${BASE}/clinica/${clinicaId}/fechamento${query({ mes })}`
+export const urlFechamentoPdf = (clinicaId: number, mes: string, comComprovantes = false) =>
+  `${BASE}/clinica/${clinicaId}/fechamento${query({ mes, comprovantes: comComprovantes ? 1 : null })}`
 export const urlFechamentoArquivo = (id: number) => `${BASE}/fechamentos/${id}/arquivo`
 
 // ── Alertas do dashboard ────────────────────────────────────────────────────

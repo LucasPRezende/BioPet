@@ -27,6 +27,8 @@ Três **contas** por clínica, separadas, que **nunca se compensam** (decisão d
   um `desconto` por abatimento (motivo em `observacao`, visível para a clínica). Todas as linhas apontam para o
   mesmo arquivo, mas só a primeira guarda `comprovante_sha256` e `pix_id_transacao`, para os índices únicos
   continuarem valendo. Cancelar qualquer linha cancela o grupo.
+- **Anexos extras** (v63, `anexos.ts`): lista JSON em `clinica_lancamentos.anexos`, repetida em todas as linhas de um
+  PIX dividido. Internos por padrão; `para_clinica` inclui no fechamento com comprovantes. Remover só marca `removido_em`.
 - **Dinheiro** nasce `aguardando_assinatura` e fica fora do saldo; o sistema gera o recibo para
   imprimir (`generate-recibo-dinheiro-pdf.ts`) e, quando a foto do recibo assinado é anexada, vira `confirmado`.
 - **Fila**: pagamentos abatem as cobranças mais antigas primeiro (`alocarPagamentos`); saldo inicial
@@ -39,7 +41,11 @@ Três **contas** por clínica, separadas, que **nunca se compensam** (decisão d
 - **Leitura por IA** (`leitura-comprovante.ts`, Gemini, modelo `COMPROVANTE_GEMINI_MODELO`, padrão
   `gemini-2.5-flash`): sugere valor, data, ID e partes; `avaliar-leitura.ts` gera avisos. Nunca bloqueia.
 - **Fechamento mensal**: PDF por clínica e mês (`generate-fechamento-clinica-pdf.ts`); a versão assinada
-  fica em `clinica_fechamentos` (um por mês).
+  fica em `clinica_fechamentos` (um por mês). Os pagamentos saem numerados (`pagamentos-numerados.ts`) e os
+  cancelados ficam de fora. Com `?comprovantes=1`, os comprovantes vão no mesmo arquivo
+  (`fechamento-comprovantes.ts`): foto entra no HTML (reduzida para 1600 px no navegador) e PDF é desenhado
+  com pdf-lib na folha em branco dele. As folhas são sempre as últimas páginas e cada uma ocupa exatamente
+  uma página; os links internos são âncoras do HTML, que o Chrome grava no PDF.
 
 ## Onde está
 
@@ -47,7 +53,7 @@ Três **contas** por clínica, separadas, que **nunca se compensam** (decisão d
 - Servidor: `dados.ts` (carrega e monta contas/extrato/resumo, `sincronizarBaixas`),
   `arquivos.ts` (disco), `leitura-comprovante.ts` (Gemini).
 - Rotas admin: `src/app/api/admin/financeiro-clinicas/*` (`resumo`, `clinica/[id]`, `clinica/[id]/aluguel`,
-  `clinica/[id]/fechamento`, `lancamentos`, `lancamentos/dividido`, `lancamentos/[id]/{cancelar,recibo,recibo-assinado,comprovante}`,
+  `clinica/[id]/fechamento`, `lancamentos`, `lancamentos/dividido`, `lancamentos/[id]/{cancelar,recibo,recibo-assinado,comprovante,anexos}`,
   `comprovantes`, `comprovantes/ler`, `fechamentos/[id]/arquivo`, `exportar`).
 - Portal da clínica (só leitura): `src/app/clinica/financeiro`, `src/app/api/clinica/financeiro/*`.
 - Telas admin: `src/app/admin/financeiro-clinicas` (lista) e `[id]` (abas Repasse, Comissões, Aluguéis,
