@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { supabase } from '@/lib/supabase'
 import { parseClinicaSession, CLINICA_COOKIE_NAME } from '@/lib/clinica-auth'
+import { lerGradeHorarios } from '@/lib/grade-horarios'
 
 export async function GET(request: NextRequest) {
   const token = (await cookies()).get(CLINICA_COOKIE_NAME)?.value
@@ -9,14 +10,9 @@ export async function GET(request: NextRequest) {
   const session = await parseClinicaSession(token)
   if (!session) return NextResponse.json({ error: 'Sessão inválida.' }, { status: 401 })
 
-  const params   = request.nextUrl.searchParams
-  const data     = params.get('data')
-  const duracao  = parseInt(params.get('duracao') ?? '30')
-  const inicio   = params.get('inicio') ?? '08:00'
-  const fim      = params.get('fim')    ?? '20:00'
-  const intervalo = parseInt(params.get('intervalo') ?? '30')
-
-  if (!data) return NextResponse.json({ error: 'Parâmetro "data" é obrigatório.' }, { status: 400 })
+  const lida = lerGradeHorarios(request.nextUrl.searchParams, '20:00')
+  if (!lida.ok) return NextResponse.json({ error: lida.erro }, { status: 400 })
+  const { data, duracao, inicio, fim, intervalo } = lida.grade
 
   // Busca agendamentos existentes no dia (exceto cancelados)
   const { data: existentes } = await supabase

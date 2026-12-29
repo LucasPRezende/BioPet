@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { verifyAgentKey } from '@/lib/agent-auth'
 import { isHorarioEspecial, infoDiaEspecial } from '@/lib/feriados'
+import { lerGradeHorarios } from '@/lib/grade-horarios'
 
 const DIAS_SEMANA = [
   'domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado',
@@ -18,19 +19,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 })
   }
 
-  const { searchParams } = request.nextUrl
-  const data      = searchParams.get('data')
-  const duracao   = Number(searchParams.get('duracao')   ?? 30)  // duração do novo agendamento (min)
-  const inicio    = searchParams.get('inicio')   ?? '08:00'       // início do expediente
-  const fim       = searchParams.get('fim')      ?? '18:00'       // fim do expediente
-  const intervalo = Number(searchParams.get('intervalo') ?? 30)   // intervalo entre slots (min)
-
-  if (!data) {
-    return NextResponse.json(
-      { error: 'Parâmetro "data" é obrigatório (formato: YYYY-MM-DD).' },
-      { status: 400 },
-    )
-  }
+  const lida = lerGradeHorarios(request.nextUrl.searchParams, '18:00')
+  if (!lida.ok) return NextResponse.json({ error: lida.erro }, { status: 400 })
+  const { data, duracao, inicio, fim, intervalo } = lida.grade
 
   // Busca todos agendamentos ativos do dia + config de horário especial (mesma
   // fonte usada no cálculo real de preço em calcularEspecial/agendamento-helpers)

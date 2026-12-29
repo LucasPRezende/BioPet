@@ -5,6 +5,9 @@
  * Uso:
  *   npx tsx scripts/seed-admins.ts
  *
+ * A senha inicial de cada conta é sorteada e aparece UMA vez no terminal.
+ * Nunca escreva senha aqui: este arquivo vai para o GitHub.
+ *
  * Variáveis de ambiente necessárias (.env.local):
  *   NEXT_PUBLIC_SUPABASE_URL
  *   SUPABASE_SERVICE_ROLE_KEY
@@ -39,8 +42,10 @@ async function main() {
     return
   }
 
-  const andrezaHash = await hashPassword('andreza123')
-  const lucianaHash = await hashPassword('luciana123')
+  const andrezaSenha = crypto.randomBytes(12).toString('base64url')
+  const lucianaSenha = crypto.randomBytes(12).toString('base64url')
+  const andrezaHash = await hashPassword(andrezaSenha)
+  const lucianaHash = await hashPassword(lucianaSenha)
 
   const { error } = await supabase.from('system_users').insert([
     { nome: 'Andreza Moreira de Souza', email: 'andreza@biopet.com', senha_hash: andrezaHash, role: 'admin', ativo: true, primeira_senha: true },
@@ -50,8 +55,8 @@ async function main() {
   if (error) { console.error('Erro:', error.message); process.exit(1) }
 
   console.log('Usuários criados:')
-  console.log('  andreza@biopet.com  / andreza123  (troca obrigatória no primeiro login)')
-  console.log('  luciana@biopet.com  / luciana123  (troca obrigatória no primeiro login)')
+  console.log(`  andreza@biopet.com  / ${andrezaSenha}  (troca obrigatória no primeiro login)`)
+  console.log(`  luciana@biopet.com  / ${lucianaSenha}  (troca obrigatória no primeiro login)`)
 }
 
 main()

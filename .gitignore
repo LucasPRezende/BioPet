@@ -22,3 +22,6 @@ storage/comprovantes/
 # Artefatos do experimento de comparação de modelos
 comparacao-modelos.txt
 transcricao-modelos.txt
+
+# Permissões locais do Claude Code: guardam comandos com senha e cookie de sessão
+.claude/settings.local.json
