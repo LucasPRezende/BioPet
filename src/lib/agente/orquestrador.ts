@@ -340,7 +340,7 @@ export async function executarTool(
     case 'horarios_livres':
       return chamarApi(
         `/api/agente/horarios-livres?data=${encodeURIComponent(input.data)}` +
-          (input.duracao ? `&duracao=${input.duracao}` : ''),
+          (input.duracao ? `&duracao=${encodeURIComponent(input.duracao)}` : ''),
         'GET',
       )
     case 'cadastrar_tutor':

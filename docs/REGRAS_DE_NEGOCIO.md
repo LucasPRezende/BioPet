@@ -53,6 +53,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 3.6 | Prazos em "horas úteis" (ex.: laudo em 48h úteis) **pausam** em fim de semana e feriado; dia útil conta 24h corridas. | `horasUteisDesde` | 🆕 |
 | 3.7 | Clínica prefere que a IA diga "indisponível" no horário especial e empurre pro comercial, em vez de oferecer escalar. | memória | — |
 | 3.8 | No portal da clínica, o aviso "Valor especial aplicado" aparece quem quer que pague, e só quando o horário muda mesmo o preço de algum exame marcado. Com a clínica recebendo do tutor, a etapa do horário também mostra o valor sugerido e o repasse já com o preço especial. | `horarioMudaPreco` | 🆕 |
+| 3.9 | A busca de horários livres (painel, portal da clínica e agente) recusa com erro 400: data que não existe, hora fora de HH:MM, duração acima de 24h e intervalo fora de **5 a 240 minutos**. Intervalo 0 ou negativo travava o sistema inteiro. | `lerGradeHorarios` | 🆕 |
 
 ## Etapa 4 — Preço
 
