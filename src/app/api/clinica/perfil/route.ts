@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { TAMANHO_MAX_NOME } from '@/lib/agente/nome-seguro'
 import { cookies } from 'next/headers'
 import { supabase } from '@/lib/supabase'
 
@@ -39,6 +40,10 @@ export async function PATCH(request: NextRequest) {
 
   const body = await request.json()
   const { nome, email, telefone, endereco, senha_atual, nova_senha } = body
+
+  if (nome && String(nome).trim().length > TAMANHO_MAX_NOME) {
+    return NextResponse.json({ error: `O nome pode ter no máximo ${TAMANHO_MAX_NOME} caracteres.` }, { status: 400 })
+  }
 
   const updates: Record<string, string> = {}
   if (nome)     updates.nome     = nome.trim()

@@ -18,13 +18,14 @@ const agendar = (hora: string, duracaoDaIA: number) =>
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      tutor_id: 1, pet_id: 1, data_hora: `${SEG}T${hora}`, forma_pagamento: 'pix',
+      telefone: '5524999990000', pet_id: 1, data_hora: `${SEG}T${hora}`, forma_pagamento: 'pix',
       exames: [{ tipo_exame: 'Ultrassom Abdominal', duracao_minutos: duracaoDaIA }],
     }),
   }))
 
 beforeEach(() => {
   fake.reset()
+  fake.tabelas.tutores = [{ id: 1 }]
   fake.tabelas.pets = [{ id: 1 }]
   fake.tabelas.comissoes_exame = [{
     tipo_exame: 'Ultrassom Abdominal', duracao_minutos: 60, varia_por_horario: true,

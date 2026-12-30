@@ -4,7 +4,8 @@ import { verifyAgentKey } from '@/lib/agent-auth'
 import { normalizeTelefone } from '@/lib/telefone'
 import { descreverAlteracao } from '@/lib/agente/alteracao-agendamento'
 import { isHorarioEspecial } from '@/lib/feriados'
-import { reprecificarAgendamento, reconciliarLinkPagamento, type EstadoPagamento } from '@/lib/agendamento-helpers'
+import { podeTrocarData } from '@/lib/agente/pode-alterar'
+import { agoraLocalISO, reprecificarAgendamento, reconciliarLinkPagamento, type EstadoPagamento } from '@/lib/agendamento-helpers'
 
 const DIAS = [
   'domingo', 'segunda-feira', 'terça-feira', 'quarta-feira',
@@ -81,6 +82,16 @@ export async function PATCH(request: NextRequest) {
 
   if (atual.status === 'cancelado') {
     return NextResponse.json({ error: 'Não é possível remarcar um agendamento cancelado.' }, { status: 400 })
+  }
+
+  if (nova_data_hora && !podeTrocarData(atual.status, atual.data_hora, agoraLocalISO())) {
+    return NextResponse.json(
+      {
+        error: 'precisa_atendente',
+        mensagem: 'Este exame já está em andamento, já foi realizado ou está marcado como falta, então a data não pode ser trocada por aqui. NÃO diga que remarcou: use transferir_humano.',
+      },
+      { status: 422 },
+    )
   }
 
   const dataHoraEfetiva: string = nova_data_hora ?? atual.data_hora

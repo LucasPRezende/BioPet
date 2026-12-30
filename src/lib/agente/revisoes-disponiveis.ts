@@ -6,6 +6,7 @@
  */
 import { supabase } from '@/lib/supabase'
 import { normalizeTelefone } from '@/lib/telefone'
+import { nomeParaIA } from './nome-seguro'
 import { calcularElegibilidadeRevisao, dentroJanelaComercial } from '@/lib/revisao-elegibilidade'
 import { gerarFeriadosPorAno } from '@/lib/feriados'
 import { agoraLocalISO } from '@/lib/agendamento-helpers'
@@ -179,9 +180,9 @@ export async function montarInfoClienteNovo(
       .limit(5),
   ])
 
-  const nomesPets = petsVivos.map(p => p.nome).filter(Boolean)
+  const nomesPets = petsVivos.map(p => nomeParaIA(p.nome)).filter(Boolean)
   const linhas = [
-    `CLIENTE JÁ CADASTRADO: ${tutor.nome ?? 'sem nome'}` +
+    `CLIENTE JÁ CADASTRADO: ${nomeParaIA(tutor.nome) || 'sem nome'}` +
       (nomesPets.length > 0 ? `, pet(s): ${nomesPets.join(', ')}` : '') +
       (opts.primeira
         ? '. Cumprimente pelo nome.'
@@ -198,7 +199,7 @@ export async function montarInfoClienteNovo(
     linhas.push('AGENDAMENTO(S) ATIVO(S) deste cliente (se ele mencionar atraso, remarcar, repetir ou "aquele exame", é provavelmente sobre um destes — confira com meus_agendamentos antes de tratar como exame novo):')
     for (const ag of ativos) {
       const pet = Array.isArray(ag.pets) ? (ag.pets as { nome: string }[])[0]?.nome : (ag.pets as { nome: string } | null)?.nome
-      linhas.push(`- ${pet ?? 'pet'}: ${ag.tipo_exame} em ${formatBr(ag.data_hora)}`)
+      linhas.push(`- ${nomeParaIA(pet) || 'pet'}: ${ag.tipo_exame} em ${formatBr(ag.data_hora)}`)
     }
   }
 
@@ -210,7 +211,7 @@ export async function montarInfoClienteNovo(
     )
     for (const r of revisoes) {
       linhas.push(
-        `- ${r.pet_nome ?? 'pet'}: ${r.tipo_exame} feito em ${formatBr(r.data_original)} ` +
+        `- ${nomeParaIA(r.pet_nome) || 'pet'}: ${r.tipo_exame} feito em ${formatBr(r.data_original)} ` +
           `(agendamento_original_id=${r.agendamento_original_id} e tipo_exame_revisao="${r.tipo_exame}" para agendar_revisao; válida por ${r.prazo_dias} dias do exame original, a revisão precisa SER REALIZADA até ${r.prazo_limite} — não ofereça datas depois disso, confira na tabela CALENDÁRIO se a data que o cliente pediu é antes ou depois dessa)` +
           (r.horario_restrito
             ? ` — horario_restrito=true: ${r.restricao_horario}. Avise ANTES de perguntar a data e não ofereça fim de semana/feriado/noite/horário especial.`

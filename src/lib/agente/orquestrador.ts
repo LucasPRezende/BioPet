@@ -11,6 +11,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk'
 import { vetCasaComNome } from './veterinario-nome'
+import { limparNomes, nomeParaIA } from './nome-seguro'
 import { horarioDeHojeJaPassou, avisoHorarioPassado } from './horario-passado'
 import { pagamentoAdiantadoEmDinheiro, AVISO_PAGAMENTO_ADIANTADO } from './pagamento-adiantado'
 import { supabase } from '@/lib/supabase'
@@ -305,13 +306,24 @@ async function conferirVeterinario(veterinarioId: unknown, nomeCitado: unknown):
   if (!vetCasaComNome(data.nome, nomeCitado)) {
     return {
       erro: true,
-      mensagem: `O veterinario_id ${veterinarioId} é "${data.nome}", que não corresponde a "${nomeCitado}". Releia listar_veterinarios e use o id do nome certo; se ninguém da lista casar, agende SEM veterinario_id e deixe o nome nas observações.`,
+      mensagem: `O veterinario_id ${veterinarioId} é "${nomeParaIA(data.nome)}", que não corresponde a "${nomeCitado}". Releia listar_veterinarios e use o id do nome certo; se ninguém da lista casar, agende SEM veterinario_id e deixe o nome nas observações.`,
     }
   }
   return null
 }
 
 export async function executarTool(
+  nome: string,
+  input: Record<string, any>,
+  telefone: string,
+): Promise<unknown> {
+  // Nomes de clínica/vet/tutor/pet são texto de terceiros: a IA só os vê limpos.
+  // (consultar_precos fica de fora: só traz nomes de exames, do catálogo da equipe.)
+  const resultado = await executarToolCrua(nome, input, telefone)
+  return nome === 'consultar_precos' ? resultado : limparNomes(resultado)
+}
+
+async function executarToolCrua(
   nome: string,
   input: Record<string, any>,
   telefone: string,
@@ -349,13 +361,15 @@ export async function executarTool(
         nome: input.nome,
       })
     case 'cadastrar_pet':
-      return chamarApi('/api/agente/cadastrar-pet', 'POST', input)
+      // telefone injetado server-side: é ele que define o dono do pet.
+      return chamarApi('/api/agente/cadastrar-pet', 'POST', { ...input, telefone })
     case 'agendar': {
       const { veterinario_nome, ...resto } = input
       const vetErro = await conferirVeterinario(resto.veterinario_id, veterinario_nome)
       if (vetErro) return vetErro
       const resultado = await chamarApi('/api/agente/agendar', 'POST', {
         ...resto,
+        telefone, // define o tutor; o tutor_id do modelo é ignorado pelo endpoint
         status: 'pendente',
         origem: 'agente',
       })

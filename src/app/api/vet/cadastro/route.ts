@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { lerJsonLimitado } from '@/lib/corpo-limitado'
 import { supabase } from '@/lib/supabase'
 import { hashPassword, createVetSession } from '@/lib/vet-auth'
 
 export async function POST(request: NextRequest) {
-  const { token, password } = await request.json().catch(() => ({}))
+  const { token, password } = await lerJsonLimitado(request).catch(() => ({}))
 
   if (!token || !password || typeof password !== 'string' || password.length < 6) {
     return NextResponse.json(

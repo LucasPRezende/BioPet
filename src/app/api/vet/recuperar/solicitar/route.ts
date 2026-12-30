@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { lerJsonLimitado } from '@/lib/corpo-limitado'
 import { v4 as uuidv4 } from 'uuid'
 import { supabase } from '@/lib/supabase'
 import { sendVetInvite } from '@/lib/evolution'
@@ -16,7 +17,7 @@ export async function POST(request: NextRequest) {
 
   let body: { whatsapp?: string }
   try {
-    body = await request.json()
+    body = await lerJsonLimitado(request)
   } catch {
     return NextResponse.json({ error: 'Requisição inválida.' }, { status: 400 })
   }

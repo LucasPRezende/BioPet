@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { verifyAgentKey } from '@/lib/agent-auth'
+import { resolverTutorDaConversa } from '@/lib/agente/tutor-da-conversa'
 import { normalizarEspecie } from '@/lib/especies'
 
 export async function POST(request: NextRequest) {
@@ -9,18 +10,23 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json().catch(() => null)
-  const { tutor_id, nome, raca } = body ?? {}
+  const { telefone, nome, raca } = body ?? {}
   const especie = normalizarEspecie(body?.especie) // "gato" -> "Felina", etc.
 
-  if (!tutor_id || !nome) {
-    return NextResponse.json({ error: 'Campos "tutor_id" e "nome" são obrigatórios.' }, { status: 400 })
+  if (!nome) {
+    return NextResponse.json({ error: 'Campo "nome" é obrigatório.' }, { status: 400 })
   }
+
+  // O dono do pet é o tutor do telefone da conversa; o tutor_id da IA é ignorado.
+  const dono = await resolverTutorDaConversa(telefone)
+  if (!dono.ok) return NextResponse.json(dono.corpo, { status: dono.status })
+  const tutorId = dono.tutorId
 
   // Verifica se já existe pet com o mesmo nome para este tutor
   const { data: existing, error: existingError } = await supabase
     .from('pets')
     .select('id, nome, especie, raca')
-    .eq('tutor_id', Number(tutor_id))
+    .eq('tutor_id', tutorId)
     .ilike('nome', nome)
     .maybeSingle()
 
@@ -36,7 +42,7 @@ export async function POST(request: NextRequest) {
 
   const { data, error } = await supabase
     .from('pets')
-    .insert({ tutor_id: Number(tutor_id), nome, especie: especie ?? null, raca: raca ?? null })
+    .insert({ tutor_id: tutorId, nome, especie: especie ?? null, raca: raca ?? null })
     .select('id, nome, especie, raca')
     .single()
 

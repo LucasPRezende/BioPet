@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { verifyAgentKey } from '@/lib/agent-auth'
-import { encerrarLinkPagamento } from '@/lib/agendamento-helpers'
+import { podeCancelar, STATUS_CANCELAVEIS } from '@/lib/agente/pode-alterar'
+import { agoraLocalISO, encerrarLinkPagamento } from '@/lib/agendamento-helpers'
 import { normalizeTelefone } from '@/lib/telefone'
 
 export async function PATCH(request: NextRequest) {
@@ -25,7 +26,7 @@ export async function PATCH(request: NextRequest) {
   // Verifica se agendamento existe e não está já cancelado (+ dados do tutor)
   const { data: atual, error: fetchError } = await supabase
     .from('agendamentos')
-    .select('id, status, status_pagamento, forma_pagamento, tutores(telefone, nome)')
+    .select('id, status, data_hora, status_pagamento, forma_pagamento, tutores(telefone, nome)')
     .eq('id', id)
     .single()
 
@@ -56,6 +57,16 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'Agendamento já está cancelado.' }, { status: 400 })
   }
 
+  if (!podeCancelar(atual.status, atual.data_hora, agoraLocalISO())) {
+    return NextResponse.json(
+      {
+        error: 'precisa_atendente',
+        mensagem: 'Este exame já começou, já foi realizado ou o horário já passou, então não pode ser cancelado por aqui. NÃO diga que cancelou: use transferir_humano.',
+      },
+      { status: 422 },
+    )
+  }
+
   // Mesmo tratamento do painel admin: se já foi pago, vira estorno pendente em
   // vez de simplesmente fechar — alguém precisa devolver o dinheiro ao tutor.
   // Gratuito é confirmado com status_pagamento='pago' (nada foi cobrado), então
@@ -64,13 +75,26 @@ export async function PATCH(request: NextRequest) {
     ? 'estorno_pendente'
     : 'cancelado'
 
-  // Cancela o agendamento
-  const { error: updateError } = await supabase
+  // Cancela só se nada mudou desde a leitura: a equipe pode ter iniciado o exame
+  // ou o pagamento pode ter caído neste meio-tempo.
+  const base = supabase
     .from('agendamentos')
     .update({ status: 'cancelado', status_pagamento: novoStatusPagamento })
     .eq('id', id)
+    .in('status', STATUS_CANCELAVEIS)
+  const { data: cancelados, error: updateError } = await (
+    atual.status_pagamento === null || atual.status_pagamento === undefined
+      ? base.is('status_pagamento', null)
+      : base.eq('status_pagamento', atual.status_pagamento)
+  ).select('id')
 
   if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 })
+  if (!cancelados || cancelados.length === 0) {
+    return NextResponse.json(
+      { erro: true, mensagem: 'O agendamento mudou enquanto era cancelado. Consulte meus_agendamentos e tente de novo.' },
+      { status: 409 },
+    )
+  }
 
   await encerrarLinkPagamento(id)
 
