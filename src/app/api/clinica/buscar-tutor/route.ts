@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { parseClinicaSession, CLINICA_COOKIE_NAME } from '@/lib/clinica-auth'
 import { sanitizeOrTerm } from '@/lib/search-utils'
 import { normalizeTelefone } from '@/lib/telefone'
+import { filtroAgendamentosDaClinica } from '@/lib/escopo-clinica'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 
 // Esta rota tem DOIS ramos com escopos deliberadamente diferentes:
@@ -124,7 +125,8 @@ export async function GET(request: NextRequest) {
     //                            clínica coletou o material (ver v43).
     //   3. veterinario_id      — o tutor procurou a BioPet direto, mas o vet
     //                            responsável é da clínica: o encaminhamento é
-    //                            dela, então o paciente é dela.
+    //                            dela, então o paciente é dela. Só vale se o
+    //                            agendamento não é de nenhuma outra clínica.
     //
     // Olhar só o (1) esconderia da clínica pacientes que são dela.
     // session.clinicaId e os ids dos vets vêm do banco/sessão — não é texto cru.
@@ -138,16 +140,10 @@ export async function GET(request: NextRequest) {
       .map(v => Number(v.id))
       .filter(id => Number.isInteger(id) && id > 0)
 
-    const condicoesDeVinculo = [
-      `clinica_id.eq.${session.clinicaId}`,
-      `comissao_clinica_id.eq.${session.clinicaId}`,
-    ]
-    if (vetIds.length > 0) condicoesDeVinculo.push(`veterinario_id.in.(${vetIds.join(',')})`)
-
     const { data: vinculos, error: errVinc } = await supabase
       .from('agendamentos')
       .select('tutor_id, tutores!inner(nome)')
-      .or(condicoesDeVinculo.join(','))
+      .or(filtroAgendamentosDaClinica(session.clinicaId, vetIds))
       .ilike('tutores.nome', `%${qSafe}%`)
       .limit(MAX_AGENDAMENTOS_VARREDURA)
     if (errVinc) return NextResponse.json({ error: 'Erro ao buscar tutor.' }, { status: 500 })

@@ -25,6 +25,13 @@ import {
 import { formaEfetiva } from '@/lib/pricing'
 import { ehGratuito, ERRO_GRATUIDADE } from '@/lib/gratuidade'
 import { formatDataHoraMsg } from '@/lib/cancelamento-clinica'
+import { dataHoraValida } from '@/lib/grade-horarios'
+
+// O que o formulário do portal envia. Texto livre aqui mudava o preço ou tirava
+// o agendamento do extrato da clínica.
+const FORMAS       = ['pix', 'cartao', 'a confirmar']
+const RESPONSAVEIS = ['tutor', 'clinica']
+const ENTREGAS     = ['link', 'presencial']
 
 async function getClinicaSession() {
   const token = (await cookies()).get(CLINICA_COOKIE_NAME)?.value
@@ -89,6 +96,9 @@ export async function POST(request: NextRequest) {
   if (!pet_id && !pet_nome) {
     return NextResponse.json({ error: 'Informe o pet (pet_id ou pet_nome).' }, { status: 400 })
   }
+  if (!dataHoraValida(data_hora)) {
+    return NextResponse.json({ error: 'Data ou horário inválido.' }, { status: 400 })
+  }
   // Clínica nunca é admin: gratuidade e desconto são exclusivos da equipe BioPet.
   if (ehGratuito(forma_pagamento)) {
     return NextResponse.json({ error: ERRO_GRATUIDADE }, { status: 403 })
@@ -97,17 +107,28 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Clínicas parceiras não podem aplicar desconto.' }, { status: 403 })
   }
 
-  const bioRaw    = Array.isArray(bioquimica_selecionados) ? bioquimica_selecionados as BioquimicaInput[] : []
-  const testesRaw = Array.isArray(testes_rapidos_selecionados) ? testes_rapidos_selecionados as TesteRapidoInput[] : []
-  const pcrsRaw   = Array.isArray(pcr_selecionados) ? pcr_selecionados as PcrInput[] : []
+  if (
+    (forma_pagamento != null && !FORMAS.includes(forma_pagamento)) ||
+    (pagamento_responsavel != null && !RESPONSAVEIS.includes(pagamento_responsavel)) ||
+    (entrega_pagamento != null && !ENTREGAS.includes(entrega_pagamento))
+  ) {
+    return NextResponse.json({ error: 'Forma de pagamento inválida.' }, { status: 400 })
+  }
 
-  if (examesArr.some(e => e.tipo_exame === 'Bioquímica') && bioRaw.length === 0) {
+  // Sub-exame só entra com a linha do seu grupo: sozinho ficava gravado sem
+  // cobrança e sem checar permissão, mas gerando comissão para a clínica.
+  const pediu     = (tipo: string) => examesArr.some(e => e.tipo_exame === tipo)
+  const bioRaw    = pediu('Bioquímica') && Array.isArray(bioquimica_selecionados) ? bioquimica_selecionados as BioquimicaInput[] : []
+  const testesRaw = pediu('Teste Rápido') && Array.isArray(testes_rapidos_selecionados) ? testes_rapidos_selecionados as TesteRapidoInput[] : []
+  const pcrsRaw   = pediu('PCR') && Array.isArray(pcr_selecionados) ? pcr_selecionados as PcrInput[] : []
+
+  if (pediu('Bioquímica') && bioRaw.length === 0) {
     return NextResponse.json({ error: 'Selecione ao menos um sub-exame de Bioquímica.' }, { status: 400 })
   }
-  if (examesArr.some(e => e.tipo_exame === 'Teste Rápido') && testesRaw.length === 0) {
+  if (pediu('Teste Rápido') && testesRaw.length === 0) {
     return NextResponse.json({ error: 'Selecione ao menos um Teste Rápido.' }, { status: 400 })
   }
-  if (examesArr.some(e => e.tipo_exame === 'PCR') && pcrsRaw.length === 0) {
+  if (pediu('PCR') && pcrsRaw.length === 0) {
     return NextResponse.json({ error: 'Selecione ao menos um PCR.' }, { status: 400 })
   }
 
@@ -129,6 +150,20 @@ export async function POST(request: NextRequest) {
     if (!permitidos.has(ex.tipo_exame)) {
       return NextResponse.json({ error: `Exame "${ex.tipo_exame}" não disponível para sua clínica.` }, { status: 403 })
     }
+  }
+
+  // Permissão pode sobrar de um exame desativado ou apagado, e sem cadastro o
+  // preço cairia no valor enviado pela clínica.
+  const { data: ativosRows, error: errAtivos } = await supabase
+    .from('comissoes_exame')
+    .select('tipo_exame')
+    .in('tipo_exame', tiposUnicos)
+    .eq('ativo', true)
+  if (errAtivos) return NextResponse.json({ error: errAtivos.message }, { status: 500 })
+  const ativos  = new Set((ativosRows ?? []).map(r => r.tipo_exame as string))
+  const inativo = tiposUnicos.find(t => !ativos.has(t))
+  if (inativo) {
+    return NextResponse.json({ error: `Exame "${inativo}" não está disponível no momento.` }, { status: 400 })
   }
 
   // Valida posse do veterinário antes de gravar qualquer registro (fecha IDOR de referência)

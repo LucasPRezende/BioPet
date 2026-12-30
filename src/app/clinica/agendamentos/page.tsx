@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { podeCancelar } from '@/lib/agente/pode-alterar'
+import { agoraBrasilia } from '@/lib/cancelamento-clinica'
 
 interface Agendamento {
   id:             number
@@ -158,7 +160,7 @@ export default function AgendamentosClinicaPage() {
             {agendamentos.map(ag => {
               const tutor = Array.isArray(ag.tutores) ? ag.tutores[0] : ag.tutores
               const pet   = Array.isArray(ag.pets)    ? ag.pets[0]    : ag.pets
-              const podeCancelar = ['pendente', 'agendado'].includes(ag.status)
+              const cancelavel = podeCancelar(ag.status, ag.data_hora, agoraBrasilia())
 
               return (
                 <div key={ag.id} className="bg-white rounded-xl border shadow-sm overflow-hidden">
@@ -203,7 +205,7 @@ export default function AgendamentosClinicaPage() {
                       </div>
 
                       {/* Ação cancelar */}
-                      {podeCancelar && (
+                      {cancelavel && (
                         <button
                           onClick={() => cancelar(ag.id, ag.status)}
                           disabled={cancelando === ag.id}

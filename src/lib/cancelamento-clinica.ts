@@ -22,7 +22,7 @@ export function statusPagamentoAoCancelar(statusPagamento: string | null, formaP
 }
 
 /** Agora em Brasília, no mesmo formato sem fuso de `agendamentos.data_hora`. */
-function agoraBrasilia(agora: Date): string {
+export function agoraBrasilia(agora = new Date()): string {
   return agora.toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T')
 }
 
