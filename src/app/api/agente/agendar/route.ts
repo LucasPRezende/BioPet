@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { verifyAgentKey } from '@/lib/agent-auth'
+import { resolverTutorDaConversa } from '@/lib/agente/tutor-da-conversa'
 import {
   verificarConflito,
   precificarExames,
@@ -101,7 +102,7 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json().catch(() => null)
   const {
-    tutor_id, pet_id, tipo_exame, data_hora,
+    telefone, pet_id, tipo_exame, data_hora,
     duracao_minutos, forma_pagamento,
     google_calendar_id, observacoes, status, origem, veterinario_id,
     exames,
@@ -115,9 +116,9 @@ export async function POST(request: NextRequest) {
       ? [{ tipo_exame, duracao_minutos, descricao: null }]
       : []
 
-  if (!tutor_id || listaExames.length === 0 || !data_hora) {
+  if (listaExames.length === 0 || !data_hora) {
     return NextResponse.json(
-      { error: 'Campos "tutor_id", "tipo_exame" (ou "exames") e "data_hora" são obrigatórios.' },
+      { error: 'Campos "tipo_exame" (ou "exames") e "data_hora" são obrigatórios.' },
       { status: 400 },
     )
   }
@@ -130,6 +131,11 @@ export async function POST(request: NextRequest) {
       { status: 422 },
     )
   }
+
+  // O tutor é o do telefone da conversa; o tutor_id que a IA manda é ignorado.
+  const dono = await resolverTutorDaConversa(telefone)
+  if (!dono.ok) return NextResponse.json(dono.corpo, { status: dono.status })
+  const tutorId = dono.tutorId
 
   // pet_id é obrigatório e TEM que existir de verdade — não confia num "0"
   // ou id chutado. Já aconteceu de cadastrar_pet e agendar serem chamados na
@@ -147,7 +153,7 @@ export async function POST(request: NextRequest) {
     .from('pets')
     .select('id')
     .eq('id', Number(pet_id))
-    .eq('tutor_id', Number(tutor_id))
+    .eq('tutor_id', tutorId)
     .maybeSingle()
   if (!petRow) {
     return NextResponse.json(
@@ -269,7 +275,7 @@ export async function POST(request: NextRequest) {
   const { data, error } = await supabase
     .from('agendamentos')
     .insert({
-      tutor_id:           Number(tutor_id),
+      tutor_id:           tutorId,
       pet_id:             pet_id ? Number(pet_id) : null,
       tipo_exame:         tipoExameStr,
       data_hora,
@@ -295,7 +301,7 @@ export async function POST(request: NextRequest) {
   // Notifica o submenu /admin/notificacoes (agendamentos do agente/clínica).
   await registrarNotificacaoAgendamento(
     data.id,
-    Number(tutor_id),
+    tutorId,
     pet_id ? Number(pet_id) : null,
     tipoExameStr,
     data_hora,

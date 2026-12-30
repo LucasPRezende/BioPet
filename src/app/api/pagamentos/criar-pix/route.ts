@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { lerJsonLimitado } from '@/lib/corpo-limitado'
 import { supabase } from '@/lib/supabase'
 import {
   isPixTokenValido,
@@ -7,7 +8,7 @@ import {
 } from '@/lib/pix-token'
 
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => null)
+  const body = await lerJsonLimitado(request).catch(() => null)
   const { pix_token, cpf, device_id } = body ?? {}
 
   if (!pix_token) {

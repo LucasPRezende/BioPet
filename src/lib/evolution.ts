@@ -3,6 +3,15 @@
  */
 import { registrarMensagemEnviada, type OrigemEnvio } from '@/lib/agente/outbound'
 import { normalizeTelefone } from '@/lib/telefone'
+import { lerJsonLimitado } from '@/lib/corpo-limitado'
+
+/**
+ * Teto da mídia recebida pelo WhatsApp (em base64: ~18 MB de arquivo, mais que o
+ * máximo de uma foto). O WhatsApp aceita documento de até 2 GB, e baixar um
+ * desses derrubaria o processo. Acima disso o cliente é avisado a mandar por texto.
+ */
+const LIMITE_MIDIA_BYTES = 24 * 1024 * 1024
+const TIMEOUT_MIDIA_MS = 60_000
 
 /** Extrai o id da mensagem da resposta de envio da Evolution. */
 function idDaResposta(data: any): string | null {
@@ -74,12 +83,13 @@ export async function getBase64FromMedia(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: apiKey },
       body: JSON.stringify({ message: { key: rawKey }, convertToMp4: false }),
+      signal: AbortSignal.timeout(TIMEOUT_MIDIA_MS),
     })
     if (!res.ok) {
       console.error(`[Evolution API] getBase64 erro ${res.status}:`, await res.text())
       return null
     }
-    const data = await res.json().catch(() => null)
+    const data = await lerJsonLimitado(res, LIMITE_MIDIA_BYTES)
     const base64 = data?.base64 ?? data?.media ?? null
     const mimetype = data?.mimetype ?? data?.mimeType ?? ''
     if (!base64) {

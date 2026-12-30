@@ -12,7 +12,7 @@ const atual = {
 }
 
 vi.mock('@/lib/agent-auth', () => ({ verifyAgentKey: () => true }))
-vi.mock('@/lib/agendamento-helpers', () => ({
+vi.mock('@/lib/agendamento-helpers', () => ({ agoraLocalISO: () => '2026-01-01T08:00:00',
   reprecificarAgendamento: async () => 180, reconciliarLinkPagamento: async () => {},
 }))
 vi.mock('@/lib/supabase', () => ({

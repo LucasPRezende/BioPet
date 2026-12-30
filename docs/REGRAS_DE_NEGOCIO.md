@@ -170,7 +170,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 11.1 | A IA só agenda exames que existem na tabela de preços e não estão na lista de não agendáveis; o resto vai para atendente. | `exames-guard` | ✅ |
 | 11.2 | Raio-X com mais de um estudo → atendente. | `raiox` | ✅ |
 | 11.3 | Horário especial (fim de semana, feriado, fora do comercial) → atendente; a IA não fecha sozinha. | `agente/agendar` | ⬜ |
-| 11.4 | Pet tem que existir (nunca id chutado). | `agente/agendar` | ⬜ |
+| 11.4 | Pet tem que existir (nunca id chutado). | `agente/agendar` | ✅ |
 | 11.5 | Cancelar, remarcar e pedir revisão só para agendamentos **do telefone da conversa**. | rotas `agente/*` | ⬜ |
 | 11.6 | Remarcar não pode em cancelado; **novo horário especial vai para atendente** (mesma trava do agendar, com a duração gravada do agendamento); recalcula preço (8h → 9h muda o valor) pela mesma função da edição pela equipe — Bioquímica/Teste Rápido usam os itens gravados e revisão mantém o preço dela — e reconcilia o link. Forma só PIX ou cartão. | `agente/remarcar` | 🆕 |
 | 11.7 | **Trava de falsa confirmação**: se a IA escrever "Agendamento solicitado ✓" sem ter criado nada, a mensagem é trocada por um aviso honesto. | `trava-confirmacao` | ✅ |
@@ -190,6 +190,11 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 11.21 | Dizer que **vai** pagar em dinheiro agenda normalmente (preço PIX, anotado nas observações); só quem diz que **já pagou** vai para atendente. | prompt | comportamental |
 | 11.22 | Resultado de exame já feito anexado pelo cliente é contexto, não pedido de agendamento. | `midia-texto`, `midia` | ✅ |
 | 11.23 | `agendado` = confirmado pela clínica: a IA recebe `confirmado` e `pago` em meus_agendamentos. | `agente/meus-agendamentos` | ✅ |
+| 11.24 | **O dono do pet e do agendamento é o tutor do telefone da conversa.** O `tutor_id` que a IA manda é ignorado em cadastrar pet e agendar; o pet tem que ser desse tutor. | `tutor-da-conversa`, `agente/agendar`, `agente/cadastrar-pet` | ✅ |
+| 11.25 | A IA só **cancela** agendamento `pendente` ou `agendado` cujo horário ainda não chegou (encaixe: até o fim do dia). Em andamento, realizado, falta ou horário passado → atendente. Se o status ou o pagamento mudar no meio do cancelamento, nada é gravado. | `pode-alterar`, `agente/cancelar` | ✅ |
+| 11.26 | A IA não **troca a data** de exame em andamento, com falta ou já realizado → atendente. Pode quem perdeu a hora (ainda `agendado`) e o `concluído` com data futura (pago antes do exame). | `pode-alterar`, `agente/remarcar` | ✅ |
+| 11.27 | Nomes de clínica, veterinário, tutor e pet chegam à IA limpos (uma linha, até 80 caracteres, sem link nem marcação); clínica e vet não salvam nome maior que isso. Mensagem com link de convite ou senha temporária nunca entra no contexto da IA. | `nome-seguro`, `outbound` | ✅ |
+| 11.28 | Mídia recebida pelo WhatsApp tem teto de ~18 MB e 60s para baixar; acima disso a IA pede para mandar por texto. | `evolution.ts` | ✅ |
 
 ---
 
@@ -214,6 +219,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 13.6 | Rotas de login e recuperação aplicam rate limit (`429`), `vet/auth` evita enumeração e recuperação de vet expira em 2h (convite/reset do admin: 7 dias). O IP do rate limit vem do `X-Real-IP` ou do **último** item do `X-Forwarded-For` (o primeiro é forjável pelo cliente). | `rate-limit.ts`, `vet/recuperar/*` | ✅ |
 | 13.7 | Em PRD, além de agendamentos/laudos/tutores/pets, não podem ser apagados: pagamentos e saldo inicial de comissão, consumíveis e movimentos de estoque, clínicas, veterinários, usuários do sistema e histórico de preços (migration v56). | `migration_v56` | ⬜ |
 | 13.8 | Todas as tabelas do schema `public` têm RLS ligado e nenhum privilégio para `anon`/`authenticated`; um pagamento do Mercado Pago só pode estar em um agendamento (índice único). | `migration_v55` | ⬜ |
+| 13.9 | Rotas públicas (logins, convites, recuperação, `criar-pix`, webhook do Mercado Pago) leem no máximo **32 KB** de corpo; o webhook confere a assinatura **antes** de ler o corpo. | `corpo-limitado.ts` | ✅ |
 
 ---
 

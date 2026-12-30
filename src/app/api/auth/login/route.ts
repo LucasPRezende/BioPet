@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { lerJsonLimitado } from '@/lib/corpo-limitado'
 import { supabase } from '@/lib/supabase'
 import { verifyPassword } from '@/lib/vet-auth'
 import { createSystemSession, SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS } from '@/lib/system-auth'
@@ -16,7 +17,7 @@ export async function POST(request: NextRequest) {
 
   let body: { email?: string; senha?: string }
   try {
-    body = await request.json()
+    body = await lerJsonLimitado(request)
   } catch {
     return NextResponse.json({ error: 'Requisição inválida.' }, { status: 400 })
   }

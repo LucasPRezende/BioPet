@@ -11,6 +11,7 @@
  */
 import { supabase } from '@/lib/supabase'
 import { normalizeTelefone } from '@/lib/telefone'
+import { textoParaContexto } from './nome-seguro'
 
 export type OrigemEnvio = 'ia' | 'sistema' | 'humano'
 
@@ -109,7 +110,7 @@ export async function contextoPendente(telefone: string): Promise<string> {
 
     const linhas = recentes.map((r) => {
       const quem = r.origem === 'humano' ? 'Atendente humano enviou' : 'Sistema enviou ao cliente'
-      return `- ${quem}: "${(r.texto as string).replace(/\s+/g, ' ').trim()}"`
+      return `- ${quem}: "${textoParaContexto(r.texto as string)}"`
     })
 
     return linhas.join('\n')

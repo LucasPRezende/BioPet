@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { lerJsonLimitado } from '@/lib/corpo-limitado'
 import { MercadoPagoConfig, Payment } from 'mercadopago'
 import { supabase } from '@/lib/supabase'
 import { sendWhatsAppText } from '@/lib/evolution'
@@ -8,7 +9,7 @@ function getMpClient() {
   return new MercadoPagoConfig({ accessToken: (process.env.MP_ACCESS_TOKEN ?? '').trim() })
 }
 
-async function verifySignature(request: NextRequest, rawBody: string): Promise<boolean> {
+async function verifySignature(request: NextRequest): Promise<boolean> {
   const secret = process.env.MP_WEBHOOK_SECRET
   if (!secret) {
     console.error('[webhook/mp] MP_WEBHOOK_SECRET não configurado — rejeitando todas as requisições.')
@@ -37,15 +38,16 @@ async function verifySignature(request: NextRequest, rawBody: string): Promise<b
 }
 
 export async function POST(request: NextRequest) {
-  const rawBody = await request.text()
-  let body: Record<string, unknown> | null = null
-  try { body = JSON.parse(rawBody) } catch { /* ignorado */ }
-
-  const valid = await verifySignature(request, rawBody)
+  // Assinatura ANTES do corpo (ela só usa cabeçalhos e a URL): quem não é o
+  // Mercado Pago é recusado sem o servidor ler nada do que mandou.
+  const valid = await verifySignature(request)
   if (!valid) {
     console.warn('[webhook/mp] assinatura inválida — requisição rejeitada')
     return NextResponse.json({ error: 'Assinatura inválida.' }, { status: 401 })
   }
+
+  let body: Record<string, unknown> | null = null
+  try { body = await lerJsonLimitado(request) } catch { /* ignorado */ }
 
   // Responde 200 imediatamente — MP pode retentar se demorar
   const response = NextResponse.json({ ok: true })
