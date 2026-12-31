@@ -30,6 +30,16 @@ function dataValida(data: string): boolean {
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
 
+/**
+ * "YYYY-MM-DDTHH:MM" (segundos opcionais), sem fuso. Outro formato (com fuso, por
+ * exemplo) era lido de um jeito na checagem de conflito e gravado de outro.
+ */
+export function dataHoraValida(valor: unknown): valor is string {
+  if (typeof valor !== 'string') return false
+  const m = valor.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::[0-5]\d)?$/)
+  return !!m && dataValida(m[1]) && HORA.test(m[2])
+}
+
 /** Inteiro sem sinal dentro da faixa, ou null. */
 function inteiro(texto: string, min: number, max: number): number | null {
   if (!/^\d{1,4}$/.test(texto)) return null

@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { supabase } from '@/lib/supabase'
 
 export const dynamic = 'force-dynamic'
+import { laudoEDaClinica, VINCULO_LAUDO } from '@/lib/escopo-clinica'
 import { parseClinicaSession, CLINICA_COOKIE_NAME } from '@/lib/clinica-auth'
 
 export async function GET() {
@@ -22,17 +23,18 @@ export async function GET() {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  // Conta laudos por vet
+  // Conta laudos por vet, só os que esta clínica pode ver
   const vetIds = (vets ?? []).map(v => v.id)
   let laudosCounts: Record<number, number> = {}
 
   if (vetIds.length > 0) {
     const { data: counts } = await supabase
       .from('laudos')
-      .select('veterinario_id')
+      .select(VINCULO_LAUDO)
       .in('veterinario_id', vetIds)
 
     for (const row of counts ?? []) {
+      if (!laudoEDaClinica(row, clinicaId, vetIds)) continue
       laudosCounts[row.veterinario_id] = (laudosCounts[row.veterinario_id] ?? 0) + 1
     }
   }

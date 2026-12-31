@@ -25,6 +25,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 1.7 | A chave antiga do agente (`biopet_agent_2026`) é recusada pelo código. | `agent-auth.ts` | ✅ |
 | 1.8 | A revisão de laudo por IA usa apenas o endpoint oficial da Anthropic (rejeitando `endpoint` customizado do cliente para impedir SSRF/vazamento da chave global), e a listagem `/api/admin/ai-models` é exclusiva de **admin**. | `admin/ai-review`, `admin/ai-models` | 🆕 |
 | 1.9 | Ao concluir o primeiro acesso de veterinário ou clínica parceira, `token_convite` é limpo (`null`) para impedir reutilização do link; resetar senha de veterinário invalida o cache de sessão na hora. | `vet/cadastro`, `clinica/cadastro`, `veterinarios/[id]/resetar-senha` | 🆕 |
+| 1.10 | No portal, a clínica vê laudos e pacientes dos agendamentos **dela** (`clinica_id` ou `comissao_clinica_id`). Pelo veterinário vinculado, só quando o atendimento não é de clínica nenhuma: laudo de um vet feito por outra clínica não aparece. | `escopo-clinica.ts`, `clinica/laudos`, `clinica/veterinarios`, `clinica/buscar-tutor` | ✅ |
 
 ## Etapa 2 — Tutor, pet e telefone
 
@@ -87,8 +88,9 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 5.7 | Somente mudança **real** de data/hora na edição pela equipe avisa o tutor no WhatsApp (`"Seu agendamento foi remarcado!"`), a não ser que salve "em silêncio". | `agendamentos/[id]` PATCH | 🆕 |
 | 5.8 | Agendamento vira **concluído** quando o número de laudos alcança o número de exames dele. | `laudos/*` | ⬜ |
 | 5.9 | Teste rápido feito pela própria clínica com o tutor pagando a BioPet → a comissão do teste fica para essa clínica automaticamente. | `clinica/agendamentos` | ⬜ |
-| 5.10 | **Clínica cancela pelo portal** (só `pendente` ou `agendado`, só os dela): avisa os admins no WhatsApp e na tela de Notificações. O tutor é avisado só se o agendamento já estava **confirmado** e o exame ainda não passou. Pagamento já feito segue a 6.9 (`estorno_pendente`). | `clinica/agendamentos/[id]`, `cancelamento-clinica.ts` | 🆕 |
+| 5.10 | **Clínica cancela pelo portal** (só `pendente` ou `agendado`, só os dela e **só antes do horário do exame**; encaixe, até o fim do dia): avisa os admins no WhatsApp e na tela de Notificações. O tutor é avisado só se o agendamento já estava **confirmado** e o exame ainda não passou. Pagamento já feito segue a 6.9 (`estorno_pendente`). | `clinica/agendamentos/[id]`, `cancelamento-clinica.ts` | 🆕 |
 | 5.11 | Pet novo cadastrado pela clínica grava todos os dados do formulário: espécie, raça, sexo, nascimento, pelagem, castrado e temperamento. | `clinica/agendamentos` | 🆕 |
+| 5.12 | No pedido da clínica: data só no formato `AAAA-MM-DDTHH:MM` sem fuso; pagamento só com os valores do formulário; exame desativado ou sem cadastro é recusado; sub-exame (bioquímica, teste rápido, PCR) sem a linha do seu grupo é ignorado (não grava nem gera comissão). | `clinica/agendamentos`, `dataHoraValida` | ✅ |
 
 **Decidido:** 5.A — a clínica contar encaixe como conflito não é intencional, mas não atrapalha: encaixe fica gravado à meia-noite e a clínica não marca nesse horário. Fica como está.
 
@@ -215,7 +217,7 @@ No fim de cada etapa há **⚠️ Pontos para validar**: lugares onde o código 
 | 13.2 | Gravação/substituição de PDF é atômica (`tmp` + `rename`), valida *path traversal* e arquiva versão anterior em `archive/`. | `pdf-storage.ts` | ✅ |
 | 13.3 | Webhook Mercado Pago usa claim atômico (`mp_payment_id IS NULL`) evitando duplicidade concorrente; PIX rejeita agendamento `cancelado`/`faltou` e expira em `-03:00` sem deslocamento de +3h. | `webhook`, `criar-pix` | ✅ |
 | 13.4 | Geração de PDF sanitiza HTML rico (remove scripts, iframes, SVG, `on*` e URIs externas/`file://`) e bloqueia navegação de rede não autorizada no Puppeteer. | `sanitize-laudo-html.ts`, `chromium.ts` | ✅ |
-| 13.5 | Busca de tutores pela clínica: por **nome** só acha tutores que já têm agendamento com a clínica (por `clinica_id`, `comissao_clinica_id` ou vet da clínica); por **telefone/CPF** é global (dedup entre clínicas), mas só com o número **completo** e por igualdade. Nunca devolve CPF (só `tem_cpf`), nem pet falecido. Limite de 40 buscas/min por clínica. Decidido em dez/2026; telemetria removida. | `clinica/buscar-tutor` | 🆕 |
+| 13.5 | Busca de tutores pela clínica: por **nome** só acha tutores que já têm agendamento com a clínica (por `clinica_id`, `comissao_clinica_id` ou vet da clínica em atendimento sem clínica, ver 1.10); por **telefone/CPF** é global (dedup entre clínicas), mas só com o número **completo** e por igualdade. Nunca devolve CPF (só `tem_cpf`), nem pet falecido. Limite de 40 buscas/min por clínica. Decidido em dez/2026; telemetria removida. | `clinica/buscar-tutor` | 🆕 |
 | 13.6 | Rotas de login e recuperação aplicam rate limit (`429`), `vet/auth` evita enumeração e recuperação de vet expira em 2h (convite/reset do admin: 7 dias). O IP do rate limit vem do `X-Real-IP` ou do **último** item do `X-Forwarded-For` (o primeiro é forjável pelo cliente). | `rate-limit.ts`, `vet/recuperar/*` | ✅ |
 | 13.7 | Em PRD, além de agendamentos/laudos/tutores/pets, não podem ser apagados: pagamentos e saldo inicial de comissão, consumíveis e movimentos de estoque, clínicas, veterinários, usuários do sistema e histórico de preços (migration v56). | `migration_v56` | ⬜ |
 | 13.8 | Todas as tabelas do schema `public` têm RLS ligado e nenhum privilégio para `anon`/`authenticated`; um pagamento do Mercado Pago só pode estar em um agendamento (índice único). | `migration_v55` | ⬜ |

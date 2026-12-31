@@ -51,6 +51,9 @@ const AGENDAMENTOS = [
   { id: 4, clinica_id: null, tutor_id: 30, comissao_clinica_id: 2,    veterinario_id: null },
   { id: 5, clinica_id: null, tutor_id: 40, comissao_clinica_id: null, veterinario_id: 7    },
   { id: 6, clinica_id: null, tutor_id: 50, comissao_clinica_id: null, veterinario_id: 9    },
+  // Vet 7 (hoje da clínica 1) atendeu Bruno e Carla pela clínica 2: seguem só dela.
+  { id: 7, clinica_id: 2,    tutor_id: 20, comissao_clinica_id: null, veterinario_id: 7    },
+  { id: 8, clinica_id: null, tutor_id: 30, comissao_clinica_id: 2,    veterinario_id: 7    },
 ]
 
 const TABELAS: Record<string, Record<string, unknown>[]> = {
@@ -108,17 +111,21 @@ function aplicarFiltro(row: Record<string, unknown>, f: Filtro): boolean {
   if (f.tipo === 'ilike') return casaIlike(valorDoCampo(row, f.col), f.val)
   // or: "clinica_id.eq.2,comissao_clinica_id.eq.2,veterinario_id.in.(7,8)"
   // Divide respeitando os parênteses do operador `in`.
-  return dividirCampos(f.expr).some(parte => {
+  const casa = (parte: string): boolean => {
+    const e = parte.match(/^and\((.*)\)$/)
+    if (e) return dividirCampos(e[1]).every(casa)
     const [col, op, ...resto] = parte.split('.')
     const valor = resto.join('.')
     if (op === 'eq')    return String(row[col] ?? '') === valor
+    if (op === 'is')    return valor === 'null' && row[col] == null
     if (op === 'ilike') return casaIlike(row[col], valor)
     if (op === 'in') {
       const lista = valor.replace(/^\(|\)$/g, '').split(',').map(s => s.trim())
       return row[col] != null && lista.includes(String(row[col]))
     }
     throw new Error(`operador não suportado no fake: ${op}`)
-  })
+  }
+  return dividirCampos(f.expr).some(casa)
 }
 
 function projetar(row: Record<string, unknown>, campos: string): Record<string, unknown> {
